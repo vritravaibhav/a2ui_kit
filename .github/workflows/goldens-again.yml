@@ -1,0 +1,66 @@
+# Runs Goldens again when GitHub had no free Mac for it, so that nobody has to
+# press "Re-run all jobs". A run whose tests did start is left alone: that
+# failure is a real one.
+name: Goldens again
+
+on:
+  workflow_run:
+    workflows: [Goldens]
+    types: [completed]
+
+# Enough to start a run again; it can't read or change the code.
+permissions:
+  actions: write
+
+concurrency:
+  group: goldens-again-${{ github.event.workflow_run.id }}
+
+jobs:
+  again:
+    name: Run the golden images again
+    # A run that a newer push or a person cancelled says 'cancelled'; one that
+    # got no Mac says 'failure'.
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Run again, up to 4 times, until a Mac takes it
+        # If this step itself fails, Goldens stays red, and that says enough.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          run="repos/$REPO/actions/runs/$RUN_ID"
+          attempt=$ATTEMPT
+          for again in 1 2 3 4; do
+            # Wait for this attempt's end.
+            until state=$(gh api "$run" --jq '"\(.run_attempt) \(.status) \(.conclusion)"') &&
+                  [ "${state%% *}" -ge "$attempt" ] && [[ $state == *" completed "* ]]; do
+              sleep 60
+            done
+            echo "Attempt, status, result: $state"
+            [[ $state == *" failure" ]] || exit 0
+
+            steps=$(gh api "$run/jobs" --jq '[.jobs[].steps | length] | add')
+            if [ "$steps" != 0 ]; then
+              echo "A Mac ran the tests, so this failure is a real one."
+              exit 0
+            fi
+
+            # Goldens keeps one run per branch: an old one would stop a newer.
+            newest=$(gh api -X GET "repos/$REPO/actions/workflows/goldens.yml/runs" \
+              -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 --jq '.workflow_runs[0].id')
+            if [ "$newest" != "$RUN_ID" ]; then
+              echo "A newer run has taken this one's place."
+              exit 0
+            fi
+
+            attempt=$((${state%% *} + 1))
+            echo "No Mac was free. Running it again: attempt $attempt."
+            gh api -X POST "$run/rerun"
+          done

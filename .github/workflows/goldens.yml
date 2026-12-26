@@ -1,7 +1,7 @@
 # Compares the golden images on every pull request and every push to main.
 # Apart from ci.yml, because it needs a Mac: GitHub's free ones run short, and
 # a job that gets none within 15 minutes is cancelled. Then no image was
-# compared: run it again ("Re-run all jobs" on the run's page).
+# compared, and goldens-again.yml runs it again, up to 4 times.
 name: Goldens
 
 on:
