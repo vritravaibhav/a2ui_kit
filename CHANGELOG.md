@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 - All 121 components of the catalog render. The last 40:
   - Practice: ChoicePicker, Radio, TextArea, Slider, FlashcardFlip,
@@ -19,6 +19,8 @@
   they are links.
 - Tooltip, Popover, Modal and the pickers draw in the nearest Overlay, above
   every clip, and stay on screen.
+- A Modal without `maxWidth` is at most 480px wide. CopilotKit's is at most
+  1920px, as its default of 480 counts in 4px steps.
 - A child named inside a list of objects (`Tabs.tabs[].child`,
   `Accordion.items[].child`) is mounted from a bound list too.
 - Fixed on the web: Enter on a focused Button did nothing (Space worked).
@@ -52,6 +54,11 @@
 - Citation draws: an inline source marker that opens a 280px source card
   (favicon and source, title, snippet, an "Open source" link) on hover or
   click, kept on screen near its edges.
+- The network pictures of cards and Markdown are decoded near the size they
+  are drawn at, no longer at the file's full size, so they take less memory.
+  A URL that failed is skipped for 5 minutes.
+- Fixed: map pins sit on their place, Avatar's initials are centred at any
+  text size, and FollowUp's text follows the surface's text size.
 - Avatar, AvatarGroup, DataTable and RadialProgress draw. Their colours,
   card surface and radius follow the theme, including a Material colour
   scheme.

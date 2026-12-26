@@ -34,9 +34,10 @@ import 'package:flutter/widgets.dart';
 /// gesture close it; Tab stays inside it, and the focus goes back to where
 /// it was.
 ///
-/// Deliberate difference: the on-screen keyboard shrinks the space the
+/// Deliberate differences: the on-screen keyboard shrinks the space the
 /// dialog is centred in; in a browser the keyboard covers the page, which
-/// scrolls to the field.
+/// scrolls to the field. Without `maxWidth` the dialog is at most 480px wide;
+/// CopilotKit's is at most 1920px, as its default of 480 counts in 4px steps.
 Widget buildModal(
   BuildContext context,
   KitNode node,
@@ -469,10 +470,11 @@ class _DialogState extends State<_Dialog> {
         ],
       ),
     );
-    // BUG(port): `maxWidth: spacing(props.maxWidth ?? 480)`
-    // (feedback.tsx:578) reads 480 as 4px steps: a Modal without `maxWidth`
-    // is up to 1920px wide, not 480px. Open one in a window 1400px wide.
-    final maxWidth = widget.css.steps(widget.maxWidth ?? 480);
+    // Ours: 480px. `maxWidth: spacing(props.maxWidth ?? 480)`
+    // (feedback.tsx:578) reads its own default as 4px steps, 1920px.
+    final maxWidth = widget.maxWidth == null
+        ? const A2uiPx(480)
+        : widget.css.steps(widget.maxWidth);
     final padding = EdgeInsets.all(theme.space(4)) + insets;
     final available = screen.width - padding.horizontal;
     final width = maxWidth?.resolve(percentBase: available, fontSize: fontSize);

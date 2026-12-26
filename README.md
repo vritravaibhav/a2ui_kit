@@ -87,7 +87,7 @@ to `expandWeatherReport`. `ProductCard` still expands only on the server.
 dependencies:
   a2ui_core: ^0.8.0
   a2ui_flutter: ^0.4.0
-  a2ui_kit: ^0.2.2
+  a2ui_kit: ^0.3.0
 ```
 
 ```dart
@@ -320,6 +320,7 @@ for now: the IDNA mapping (UTS #46) is not ported yet.
 | Popover's `showOnHover` by touch | The tap's own `mouseenter` opens it and its click closes it again | A tap opens the content too: Flutter gives a touch no hover |
 | Tooltip's tip | Cut at the page's edge | The tip goes in the nearest Overlay, above every clip and scroll box. Where the Overlay's edge would cut it, it moves below the trigger or along the edge |
 | Modal and the on-screen keyboard | The keyboard covers the page, which scrolls to the field | The on-screen keyboard shrinks the space the dialog is centred in |
+| Modal without `maxWidth` | At most 1920px wide, as its default of 480 counts in 4px steps | At most 480px wide |
 | A Combobox or DatePicker in a Modal | Its popover opens under the dialog (z-index 50 against 1000), out of reach | Its popover opens over the dialog |
 | Select | The browser's native list; a screen reader hears a combobox, collapsed or expanded, its chosen option selected | A Material menu; Up and Down change the value. For screen readers the control is a button, expanded while its menu is open and valued by the chosen option's label, and each option a button, the chosen one selected: Flutter's combobox role has no semantics checks and fails them in debug |
 | Combobox | A `role="combobox"` button over cmdk's listbox | For screen readers the control is a button, expanded while its list is open and valued by the choice, and each option a button, the highlighted one selected, in a container named "Suggestions": Flutter's combobox role has no semantics checks and fails them in debug |

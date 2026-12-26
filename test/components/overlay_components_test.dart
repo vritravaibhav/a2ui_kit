@@ -654,6 +654,32 @@ void main() {
       expect(find.text('Go'), findsNothing);
     });
 
+    testWidgets('is at most 480px wide without maxWidth (ours: 1920px in '
+        'CopilotKit), and fills a phone', (tester) async {
+      Finder box() => find
+          .ancestor(
+            of: find.text('Details'),
+            matching: find.byType(ConstrainedBox),
+          )
+          .last;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.view.physicalSize = const Size(1400, 900);
+      await pumpComponents(
+        tester,
+        theme: _standard,
+        _modal(props: {'open': true}),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(box()).width, 480);
+      expect(tester.getRect(box()).center.dx, 700);
+      // 16px of the backdrop stay on each side.
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(box()).width, 328);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('maxWidth is 4px steps, and 90% of the height scrolls', (
       tester,
     ) async {
