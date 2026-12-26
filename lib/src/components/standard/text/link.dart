@@ -36,18 +36,17 @@ Widget buildLink(
       link: true,
       label: '$label (opens in a new tab)',
       onTap: open,
-      child: ExcludeSemantics(
+      child: Activatable(
         // An <a href>: Tab reaches it and Enter opens it.
-        child: Activatable(
-          onActivate: open,
-          borderRadius: BorderRadius.circular(2),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: theme.color(A2uiColorToken.textInfo),
-              decoration: underline ? TextDecoration.underline : null,
-              decorationColor: theme.color(A2uiColorToken.textInfo),
-            ),
+        excludeSemantics: true,
+        onActivate: open,
+        borderRadius: BorderRadius.circular(2),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: theme.color(A2uiColorToken.textInfo),
+            decoration: underline ? TextDecoration.underline : null,
+            decorationColor: theme.color(A2uiColorToken.textInfo),
           ),
         ),
       ),

@@ -175,6 +175,11 @@ enum A2uiColorToken {
   /// The moving highlight of a shimmer.
   shimmer('shimmer'),
 
+  /// The highlight of a ShimmerText while the theme sets no [shimmer] of its
+  /// own: that component's own fallback (react-core standard/text.tsx:433,
+  /// `var(--a2ui-color-shimmer, #d9d9d9)`), not the placeholder's.
+  shimmerText('shimmer-text'),
+
   /// The hover band behind a chart column.
   chartCursor('chart-cursor'),
 
@@ -271,7 +276,11 @@ enum A2uiColorToken {
   /// KaTeX's `errorColor`, `#cc0000` (katex 0.16.27 `src/Settings.js:
   /// 134-136`): the colour of a formula KaTeX cannot parse and of a command
   /// it does not know, with `throwOnError: false` (the Math component).
-  katexErrorColor('katex-error-color');
+  katexErrorColor('katex-error-color'),
+
+  /// The pin of MapLibre's default marker, `#3FB1CE` (maplibre-gl 5.24.0
+  /// `src/ui/marker.ts:182`).
+  maplibreMarker('maplibre-marker');
 
   const A2uiColorToken(this.wire);
 
@@ -362,6 +371,7 @@ final Map<A2uiColorToken, Color> standardLightColors = {
   // `--ring: oklch(0.708 0 0)` (globals.css:28) at 50%.
   A2uiColorToken.outlineRing: oklch(.708, 0, 0, .5),
   A2uiColorToken.shimmer: _rgba(255, 255, 255, .55),
+  A2uiColorToken.shimmerText: const Color(0xffd9d9d9),
   A2uiColorToken.chartCursor: _rgba(0, 0, 0, .04),
   A2uiColorToken.sliderTrack: _rgba(0, 0, 0, .04),
   A2uiColorToken.badgeSecondary: _rgba(0, 0, 0, .05),
@@ -392,6 +402,7 @@ final Map<A2uiColorToken, Color> standardLightColors = {
   A2uiColorToken.copilotkitFallbackText: const Color(0xff991b1b),
   // KaTeX has no dark look: the same in the dark.
   A2uiColorToken.katexErrorColor: const Color(0xffcc0000),
+  A2uiColorToken.maplibreMarker: const Color(0xff3fb1ce),
 };
 
 /// CopilotKit's dark colours: `DARK_THEME` over the light fallbacks.

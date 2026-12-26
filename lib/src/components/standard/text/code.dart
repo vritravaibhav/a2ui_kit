@@ -2,10 +2,10 @@ import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/components/standard/layout/focusable_scroll_box.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
+import 'package:a2ui_kit/src/foundation/layout/bottom_baseline.dart';
 import 'package:a2ui_kit/src/foundation/node_watch.dart';
 import 'package:a2ui_kit/src/foundation/scope.dart';
 import 'package:a2ui_kit/src/theme/tokens.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// The font size of a Code block in em of the surrounding text: `.8125em`
@@ -54,7 +54,7 @@ Widget buildCode(
   final radius = BorderRadius.circular(theme.radius('md') ?? 8);
   final text = view.text ?? '';
   final shown = preformattedText(text);
-  return _BottomBaseline(
+  return BottomBaseline(
     // The scrolling content is clipped to the box's padding box: its
     // corners, the box having no border (RULEBOOK section 2, the overflow
     // row).
@@ -92,29 +92,6 @@ Widget buildCode(
       ),
     ),
   );
-}
-
-/// The `<pre>`'s baseline on a line: its bottom edge, as a box whose
-/// `overflow` is not `visible` has its bottom margin edge for its baseline
-/// (CSS 2.1 section 10.8.1, `vertical-align: baseline`); measured or laid
-/// out alike, where the scroll view inside answers no dry baseline and
-/// would throw in a parent's measuring (a Text's line in a Row or a table
-/// cell).
-class _BottomBaseline extends SingleChildRenderObjectWidget {
-  const _BottomBaseline({required super.child});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderBottomBaseline();
-}
-
-class _RenderBottomBaseline extends RenderProxyBox {
-  @override
-  double? computeDistanceToActualBaseline(TextBaseline baseline) => size.height;
-
-  @override
-  double? computeDryBaseline(BoxConstraints constraints, TextBaseline _) =>
-      getDryLayout(constraints).height;
 }
 
 /// The tab stops of a `<pre>`: every 8 spaces (`tab-size`'s initial value,

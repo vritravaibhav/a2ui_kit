@@ -33,8 +33,11 @@ Color? parseCssColor(String? css) {
 /// degrees, with [alpha]. Channels outside sRGB are clipped.
 Color oklch(double l, double c, double h, [double alpha = 1]) {
   final hue = h * math.pi / 180;
-  final a = c * math.cos(hue);
-  final b = c * math.sin(hue);
+  return _oklab(l, c * math.cos(hue), c * math.sin(hue), alpha);
+}
+
+/// The sRGB colour of an Oklab colour, its channels clipped to sRGB.
+Color _oklab(double l, double a, double b, double alpha) {
   final lp = l + 0.3963377774 * a + 0.2158037573 * b;
   final mp = l - 0.1055613458 * a - 0.0638541728 * b;
   final sp = l - 0.0894841775 * a - 1.2914855480 * b;
@@ -55,6 +58,91 @@ Color oklch(double l, double c, double h, [double alpha = 1]) {
 double _gamma(double linear) {
   final x = linear.clamp(0.0, 1.0);
   return x <= 0.0031308 ? 12.92 * x : 1.055 * math.pow(x, 1 / 2.4) - 0.055;
+}
+
+/// The inverse of [_gamma].
+double _linear(double channel) => channel <= 0.04045
+    ? channel / 12.92
+    : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
+
+double _cubeRoot(double x) =>
+    x < 0 ? -math.pow(-x, 1 / 3).toDouble() : math.pow(x, 1 / 3).toDouble();
+
+/// The Oklab coordinates of [color] (the inverse of [_oklab]).
+(double l, double a, double b) _toOklab(Color color) {
+  final r = _linear(color.r);
+  final g = _linear(color.g);
+  final bl = _linear(color.b);
+  final l = _cubeRoot(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
+  final m = _cubeRoot(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
+  final s = _cubeRoot(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+  return (
+    0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+  );
+}
+
+/// The chroma at or under which an OKLCH hue means nothing (CSS Color 4,
+/// `oklch()`: "Powerless hue ε", C <= 0.000004).
+const double _powerlessChroma = 0.000004;
+
+/// CSS's `color-mix(in oklch, first, second)` with [weight] (0–1) of
+/// [first]: lightness and chroma weighed with premultiplied alpha, the hue
+/// along the shorter arc; a grey takes the other colour's hue.
+// CSS Color 4, 13 and 13.4-13.6 (the steps: powerless components
+// become missing, a missing one takes the other colour's, the hues are
+// fixed up, then premultiplied, interpolated, unpremultiplied; the
+// hue arc is "shorter" by default and the angle is not premultiplied) and CSS
+// Color 5, 3.3 (`color-mix()`)
+Color mixOklch(Color first, double weight, Color second) {
+  final w1 = weight.clamp(0.0, 1.0);
+  final w2 = 1 - w1;
+  final alpha = first.a * w1 + second.a * w2;
+  if (alpha == 0) return first.withValues(alpha: 0);
+  final (l1, a1, b1) = _toOklab(first);
+  final (l2, a2, b2) = _toOklab(second);
+  final c1 = math.sqrt(a1 * a1 + b1 * b1);
+  final c2 = math.sqrt(a2 * a2 + b2 * b2);
+  var h1 = math.atan2(b1, a1) * 180 / math.pi;
+  var h2 = math.atan2(b2, a2) * 180 / math.pi;
+  if (c1 <= _powerlessChroma) h1 = h2;
+  if (c2 <= _powerlessChroma) h2 = h1;
+  var turn = h2 - h1;
+  if (turn > 180) turn -= 360;
+  if (turn < -180) turn += 360;
+  return oklch(
+    (l1 * first.a * w1 + l2 * second.a * w2) / alpha,
+    (c1 * first.a * w1 + c2 * second.a * w2) / alpha,
+    h1 + turn * w2,
+    alpha,
+  );
+}
+
+/// The colours a CSS gradient paints from [first] to [second] at [steps]
+/// even stops, both ends included: between two colours not written in a
+/// legacy sRGB form (`oklch()`, `color-mix(in oklch, …)`) it interpolates
+/// in Oklab with premultiplied alpha, where Flutter's gradients interpolate
+/// in sRGB, so it is sampled.
+// CSS Images 4, 3.5.2 "Coloring the Gradient Line" ("If no
+// <color-interpolation-method> is specified … the default interpolation
+// color space, Oklab, as defined in [css-color-4]")
+List<Color> oklabGradient(Color first, Color second, {int steps = 17}) {
+  final (l1, a1, b1) = _toOklab(first);
+  final (l2, a2, b2) = _toOklab(second);
+  Color at(double t) {
+    final alpha = first.a * (1 - t) + second.a * t;
+    if (alpha == 0) return first.withValues(alpha: 0);
+    double mix(double x, double y) =>
+        (x * first.a * (1 - t) + y * second.a * t) / alpha;
+    return _oklab(mix(l1, l2), mix(a1, a2), mix(b1, b2), alpha);
+  }
+
+  return [
+    first,
+    for (var i = 1; i < steps - 1; i++) at(i / (steps - 1)),
+    second,
+  ];
 }
 
 Color? _hex(String digits) {

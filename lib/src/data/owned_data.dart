@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:a2ui_core/a2ui_core.dart';
+import 'package:a2ui_kit/src/data/nested_surface.dart';
 
 /// Keeps what the user entered from being overwritten by the agent, as
 /// CopilotKit's surface manager does.
@@ -43,7 +44,9 @@ class A2uiUserOwnedData {
   /// The values the user wrote to [surface], by absolute path.
   static Map<String, Object?> ownedValuesOf(
     SurfaceModel<ComponentApi> surface,
-  ) => Map.unmodifiable(_owned[surface] ?? const <String, Object?>{});
+  ) => Map.unmodifiable(
+    _owned[hostSurfaceOf(surface)] ?? const <String, Object?>{},
+  );
 
   /// Writes the user's [value] at the absolute [path] of [surface]'s data
   /// model and marks the path user-owned, as CopilotKit's `setOwnedValue`
@@ -69,7 +72,7 @@ class A2uiUserOwnedData {
     String path,
     Object? value,
   ) {
-    (_owned[surface] ??= {})[normalizePath(path)] = _copy(value);
+    (_owned[hostSurfaceOf(surface)] ??= {})[normalizePath(path)] = _copy(value);
   }
 
   /// [messages] from the agent, with writes to user-owned data dropped or
@@ -103,7 +106,7 @@ class A2uiUserOwnedData {
     final id = update['surfaceId'];
     if (id is! String || deleted.contains(id)) return (kept: message);
     final surface = _surfaceOf(id);
-    final owned = surface == null ? null : _owned[surface];
+    final owned = surface == null ? null : _owned[hostSurfaceOf(surface)];
     if (surface == null || owned == null || owned.isEmpty) {
       return (kept: message);
     }

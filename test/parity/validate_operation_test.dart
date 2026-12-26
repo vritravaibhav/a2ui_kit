@@ -42,9 +42,6 @@
 // app functions (:660, :677, :631's app-function case and the :768 block,
 // `describe.skipIf`); prototype keys (:426's `__proto__` segment, :717,
 // :931-:956); the `isPathBinding` and `isIndexCall` helpers (:959, :968).
-//
-// Later phase (no Dart yet): :543-:573, typed child references inside a
-// list (Tabs).
 
 import 'package:a2ui_core/a2ui_core.dart'
     show RendererFunctionResponseMessage, RendererToAgentMessage, SurfaceModel;
@@ -1225,6 +1222,64 @@ void main() {
       ],
       applied: (app) =>
           expect(_surfaceOf(app)!.dataModel.get('/'), {'items': <Object?>[]}),
+    );
+  });
+
+  group('typed child references', () {
+    List<Map<String, Object?>> tabs(Object? tabs) => [
+      _update([
+        {'id': 't1', 'component': 'Tabs', 'tabs': tabs},
+      ]),
+    ];
+
+    // validate-operation.test.ts:546
+    _accepts(
+      'component ids at a nested reference',
+      tabs([
+        {'title': 'A', 'child': 'a'},
+        {'title': 'B', 'child': 'b'},
+      ]),
+      ids: ['t1'],
+    );
+    // A bound list is checked at render.
+    _accepts('a bound list of tabs', tabs({'@path': '/tabs'}), ids: ['t1']);
+
+    // validate-operation.test.ts:559
+    _accepts(
+      'a bound id at an array position of a reference',
+      tabs([
+        {
+          'title': 'A',
+          'child': {'@path': '/panel'},
+        },
+      ]),
+      ids: ['t1'],
+      queued:
+          'port-queue: Tabs: engine: a2ui_core 0.8.0 checks the message '
+          "against the catalog's schema, where a ComponentId takes no binding",
+    );
+    _accepts(
+      'a bound item of the list of tabs',
+      tabs([
+        {'@path': '/tab'},
+      ]),
+      ids: ['t1'],
+    );
+
+    // validate-operation.test.ts:566
+    _refuses(
+      'a child that is not an id',
+      tabs([
+        {'title': 'A', 'child': 1},
+      ]),
+      id: 't1',
+    );
+    _refuses(
+      'a component as its own child',
+      tabs([
+        {'title': 'A', 'child': 't1'},
+      ]),
+      id: 't1',
     );
   });
 }

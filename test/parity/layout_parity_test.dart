@@ -4,7 +4,7 @@
 // (MIT, (c) Atai Barkai). Each test names its upstream file and line.
 //
 // ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
-// Parity for: Badge, Box, Caption, Card, Column, Divider, Flow, Grid, GridItem, Label, Link, Markdown, Row, Spacer, Text, Blockquote, Code, Italic, Underline, Strikethrough
+// Parity for: Badge, Box, Caption, Card, Column, Divider, Flow, Grid, GridItem, Label, Link, Markdown, Row, Spacer, Text, Blockquote, Code, Italic, Underline, Strikethrough, Carousel, CarouselItem, Tooltip
 //
 // Upstream renders `standardUI`, the standard catalog: here
 // `renderStandard` (test/helpers/parity.dart). Its `spacing(n)`
@@ -43,15 +43,9 @@
 // - layout-parity.test.tsx:72 STRONG and `style.borderLeft` "3px solid":
 //   "bold" drawn `bolder` (700 over 400) inside a box whose left side is a
 //   3px solid line.
-//
-// Later phase (no Dart yet):
-// - layout-parity.test.tsx:83 `it.each` case "Carousel" of "%s repeats a
-//   template child per data item".
-// - layout-parity.test.tsx:132 "Carousel renders previous/next arrows with
-//   custom labels" and :153 "Carousel writes the snapped slide to a bound
-//   activeIndex" (Carousel, CarouselItem).
-// - layout-parity.test.tsx:280 "Tooltip hugs its trigger instead of
-//   stretching across the column" (Tooltip).
+// - layout-parity.test.tsx:280 `alignSelf: "flex-start"` and `width:
+//   "max-content"`: the trigger's node is as wide as its text, at the
+//   column's start.
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:a2ui_kit/src/foundation/layout/box_style.dart';
@@ -75,6 +69,19 @@ Map<String, Object?> _text(String id, String text) => {
   'component': 'Text',
   'text': text,
 };
+
+/// The slides of the Carousel tests, wider than a 200px page together.
+final List<Map<String, Object?>> _slides = [
+  for (final (id, text) in [('a', 'One'), ('b', 'Two')]) ...[
+    {
+      'id': id,
+      'component': 'CarouselItem',
+      'width': 40,
+      'children': ['t$id'],
+    },
+    _text('t$id', text),
+  ],
+];
 
 /// The surface's content: the outermost container around [text]. Finders
 /// scoped to it skip the app's own widgets.
@@ -332,7 +339,15 @@ void main() {
       );
     });
 
-    for (final component in ['Column', 'Grid', 'Card', 'Row', 'Box', 'Flow']) {
+    for (final component in [
+      'Column',
+      'Grid',
+      'Card',
+      'Row',
+      'Box',
+      'Carousel',
+      'Flow',
+    ]) {
       // layout-parity.test.tsx:83
       testWidgets('$component repeats a template child per data item', (
         tester,
@@ -445,6 +460,74 @@ void main() {
           tester.getRect(find.byWidget(flexContainerOf(tester, text)));
       expect(rectOf(r'$29.00').right, rowOf(r'$29.00').right);
       expect(rectOf('alone').left, rowOf('alone').left);
+    });
+
+    // layout-parity.test.tsx:132
+    testWidgets('Carousel renders previous/next arrows with custom labels', (
+      tester,
+    ) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Carousel',
+          'previousLabel': 'Back',
+          'nextLabel': 'Forward',
+          'label': 'Slides',
+          'children': ['a', 'b'],
+        },
+        ..._slides,
+      ]);
+      expect(find.text('One', findRichText: true), findsOneWidget);
+      for (final name in ['Back', 'Forward']) {
+        expect(
+          find.semantics.byPredicate(
+            (node) =>
+                node.label == name &&
+                node.getSemanticsData().flagsCollection.isButton,
+          ),
+          findsOne,
+          reason: name,
+        );
+      }
+      expect(find.semantics.byLabel('Slides'), findsOne);
+    });
+
+    // layout-parity.test.tsx:153
+    testWidgets('Carousel writes the snapped slide to a bound activeIndex', (
+      tester,
+    ) async {
+      final view = await renderStandard(
+        tester,
+        width: 200,
+        [
+          {
+            'id': 'root',
+            'component': 'Carousel',
+            'activeIndex': {'@path': '/slide'},
+            'children': ['a', 'b'],
+          },
+          ..._slides,
+        ],
+        data: {'slide': 0},
+      );
+      final track = tester.state<ScrollableState>(
+        find
+            .ancestor(
+              of: find.text('One', findRichText: true),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      // fireEvent.scroll(scroller) and 200ms: slide 0 is the nearest.
+      track.position.jumpTo(4);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(view.dataAt('/slide'), 0);
+      // jsdom has no layout to scroll to another slide; here there is one.
+      track.position.jumpTo(track.position.maxScrollExtent);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(view.dataAt('/slide'), 1);
     });
 
     // layout-parity.test.tsx:179
@@ -625,6 +708,33 @@ void main() {
       await tester.pump();
       expect(view.actions, hasLength(1));
       expect(view.actions.first.name, 'seen');
+    });
+  });
+
+  group('standard catalog: tooltip (parity)', () {
+    // layout-parity.test.tsx:280
+    testWidgets('Tooltip hugs its trigger instead of stretching across the '
+        'column', (tester) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': ['tip'],
+        },
+        {'id': 'tip', 'component': 'Tooltip', 'trigger': 't', 'content': 'c'},
+        _text('t', 'Hover me'),
+        _text('c', 'Tip'),
+      ]);
+      await tester.pump();
+      final text = tester.getRect(find.text('Hover me', findRichText: true));
+      expect(text.width, lessThan(360));
+      final wrapper = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.tooltip == 'Tip',
+        ),
+      );
+      expect(wrapper, text);
+      expect(wrapper.left, tester.getRect(find.byType(CssFlex).first).left);
     });
   });
 

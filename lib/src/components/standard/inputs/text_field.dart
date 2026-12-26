@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/interaction/checks.dart';
 import 'package:a2ui_kit/src/foundation/interaction/envelope.dart';
+import 'package:a2ui_kit/src/foundation/interaction/focus_scroll.dart';
 import 'package:a2ui_kit/src/foundation/interaction/form_scope.dart';
 import 'package:a2ui_kit/src/foundation/node_watch.dart';
 import 'package:a2ui_kit/src/foundation/scope.dart';
@@ -45,7 +48,7 @@ Widget buildTextField(
 }
 
 /// A text input or text area with CopilotKit's control look: the shared
-/// control of TextField (and later TextArea).
+/// control of TextField and TextArea.
 class KitTextControl extends StatefulWidget {
   /// A text control.
   const KitTextControl({
@@ -117,10 +120,10 @@ class KitTextControl extends StatefulWidget {
   /// The rows of a text area.
   final double rows;
 
-  /// The most rows a text area grows to.
+  /// The rows a text area is at most as tall as; null for no limit.
   final double? maxRows;
 
-  /// Whether a text area grows with its text.
+  /// Whether a text area grows with its text, from the first edit on.
   final bool autoResize;
 
   @override
@@ -139,6 +142,11 @@ class _KitTextControlState extends State<KitTextControl>
 
   /// Whether the user edited a field with a literal value.
   bool _edited = false;
+
+  /// Whether the user's typing resized the text area to its text: CopilotKit
+  /// sets its height in `onChange` (inputs.tsx:573-578), so an `autoResize`
+  /// one keeps its `rows` until the first edit.
+  bool _resized = false;
 
   /// The value this field last wrote to its path, until its data changes.
   String? _written;
@@ -214,7 +222,10 @@ class _KitTextControlState extends State<KitTextControl>
     } else {
       _controller.text = widget.value;
     }
-    setState(() => _reported = null);
+    setState(() {
+      _reported = null;
+      _resized = true;
+    });
   }
 
   @override
@@ -241,7 +252,7 @@ class _KitTextControlState extends State<KitTextControl>
       _reported = message;
       _touched = true;
     });
-    _focus.requestFocus();
+    focusAndShow(_focus);
   }
 
   TextInputType get _keyboard => switch (widget.variant) {
@@ -283,10 +294,30 @@ class _KitTextControlState extends State<KitTextControl>
     final label = widget.label;
     final hasLabel = label != null && label.isNotEmpty;
     final lineHeight = _multiline ? 1.5 : null;
+    final rows = _multiline ? widget.rows.round().clamp(1, 1000) : 1;
+    final placeholder = widget.placeholder;
+    // `max-height: calc(maxRows * 1.5em + PAD_X)` of the whole box, borders
+    // included (inputs.tsx:584-586); a minimum height wins over it.
+    final minHeight = controlHeight(size);
+    final maxRows = widget.maxRows;
+    final maxHeight = maxRows == null
+        ? double.infinity
+        : math.max(
+            minHeight,
+            maxRows * 1.5 * MediaQuery.textScalerOf(context).scale(fontSize) +
+                padX,
+          );
+
+    // What a TextField's own text starts from.
+    final material = Theme.of(context);
+    final hintBase = material.useMaterial3
+        ? material.textTheme.bodyLarge!
+        : material.textTheme.titleMedium!;
 
     Widget field = TextField(
       controller: _controller,
       focusNode: _focus,
+      onTapOutside: (event) => blurAfterPress(_focus, event),
       enabled: !widget.disabled,
       obscureText: obscured,
       autocorrect: !obscured && !number,
@@ -294,12 +325,9 @@ class _KitTextControlState extends State<KitTextControl>
       keyboardType: _keyboard,
       textInputAction: _multiline ? TextInputAction.newline : null,
       inputFormatters: number ? [_numberFormatter] : null,
-      minLines: _multiline ? widget.rows.round().clamp(1, 1000) : null,
-      maxLines: _multiline
-          ? (widget.autoResize
-                ? widget.maxRows?.round().clamp(1, 1000)
-                : widget.rows.round().clamp(1, 1000))
-          : 1,
+      minLines: _multiline ? rows : null,
+      // As tall as its text once it was resized; [maxHeight] caps both.
+      maxLines: _multiline && widget.autoResize && _resized ? null : rows,
       cursorColor: textColor,
       style: TextStyle(
         fontSize: fontSize,
@@ -307,39 +335,65 @@ class _KitTextControlState extends State<KitTextControl>
         height: lineHeight,
       ),
       textAlignVertical: TextAlignVertical.center,
-      decoration: InputDecoration.collapsed(
-        hintText: widget.placeholder,
-        hintStyle: TextStyle(
-          fontSize: fontSize,
-          height: lineHeight,
-          color: theme.color(A2uiColorToken.textTertiary),
-        ),
-      ).copyWith(isDense: true),
+      decoration: InputDecoration(
+        border: InputBorder.none,
+        isCollapsed: true,
+        isDense: true,
+        // `hintText` would add the placeholder to the field's name, which
+        // the node below gives it.
+        hint: placeholder == null
+            ? null
+            : ExcludeSemantics(
+                child: Text(
+                  placeholder,
+                  // It never makes the box taller than its rows.
+                  maxLines: rows,
+                  overflow: TextOverflow.ellipsis,
+                  style: hintBase.merge(
+                    TextStyle(
+                      fontSize: fontSize,
+                      height: lineHeight,
+                      color: theme.color(A2uiColorToken.textTertiary),
+                    ),
+                  ),
+                ),
+              ),
+      ),
       onChanged: _onChanged,
       onSubmitted: _multiline ? null : (_) => _form?.submitImplicitly(),
     );
     // The `<input>` is an element of its own, named by its `<label>` (or
     // its placeholder, inputs.tsx:528), or by the envelope (`controlAria`).
+    // A placeholder that does not name it is read as its hint while the
+    // field is empty, as screen readers read an input's.
     final envelope = widget.envelope;
+    final name = envelope.label ?? (hasLabel ? label : null);
     field = Semantics(
       container: true,
-      label: envelope.label ?? (hasLabel ? label : widget.placeholder),
-      hint: envelope.description,
+      label: name ?? placeholder,
+      hint:
+          envelope.description ??
+          (name != null && _controller.text.isEmpty ? placeholder : null),
       // `aria-invalid={props.invalid || check.invalid || undefined}`
       // (inputs.tsx:531, :568): the prop, or a failed error check shown.
       validationResult: checkValidation(shown, invalid: invalid),
+      isRequired: widget.required ? true : null,
       child: field,
     );
     Widget control = Container(
-      constraints: BoxConstraints(minHeight: controlHeight(size)),
+      constraints: BoxConstraints(minHeight: minHeight, maxHeight: maxHeight),
       padding: _multiline
           ? EdgeInsets.symmetric(horizontal: padX, vertical: padX / 2)
           : EdgeInsets.symmetric(horizontal: padX),
       decoration: controlDecoration(theme, pill: pill, invalid: invalid),
-      alignment: _multiline ? Alignment.topLeft : Alignment.centerLeft,
-      child: withMaterialLocalizations(
-        context,
-        Material(type: MaterialType.transparency, child: field),
+      // As tall as the field, not as [maxHeight] lets it be.
+      child: Align(
+        alignment: _multiline ? Alignment.topLeft : Alignment.centerLeft,
+        heightFactor: 1,
+        child: withMaterialLocalizations(
+          context,
+          Material(type: MaterialType.transparency, child: field),
+        ),
       ),
     );
     control = FocusRing(

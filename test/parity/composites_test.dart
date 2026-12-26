@@ -1,13 +1,13 @@
-// Parity tests of CopilotKit's Image lightbox and the Button's href and
-// copy verbs, ported from
+// Parity tests of CopilotKit's composites, the Image lightbox and the
+// Button's href and copy verbs, ported from
 // packages/react-core/src/v2/generative-ui/standard/__tests__/
 // composites.test.tsx (MIT, (c) Atai Barkai). Each test names its upstream
 // line.
 //
-// Parity for: Image, Button, Citation, FollowUp, EntityCard, LinkCard
+// ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
+// Parity for: Image, Button, Citation, FollowUp, EntityCard, LinkCard, ImageGrid, CarouselMediaItem, Popover, PopoverTrigger, PopoverContent
 //
-// Citation, FollowUp, EntityCard and LinkCard are ported below. The rest
-// of the composites are later phase. The manifest test (:21) reads the
+// The manifest test (:21) reads the
 // group object `compositeComponents`; here its facts come from the catalog
 // document: the group is the run of five names in the standard catalog's
 // order, and the events are the generated `eventArguments` (CopilotKit's
@@ -22,26 +22,19 @@
 // - :313 and :330 find the lightbox by `[data-a2ui-lightbox]` and read its
 //   `<img>`'s `src`: here the lightbox is the route over the surface's
 //   page, and the URL is the one its image loads.
+// - :211 and :233 (in :188 and :214) the lightbox's own element, clicked,
+//   and its `[data-a2ui-lightbox-arrow=next]`: a click on its picture, and
+//   the button named "Next image".
 // - :366 the `window.open` features `noopener,noreferrer`: url_launcher_web
 //   opens its new tab without an opener; no platform interface carries
 //   them. The URL and the `_blank` window are tested.
 // - :400 `data-a2ui-copied` (a data attribute for the copied state): the
 //   check mark the copied state shows is tested instead.
-//
-// Later phase (no Dart yet):
-// - :188 "ImageGrid renders every image and opens the lightbox on click"
-//   and :214 "ImageGrid lightbox walks through all images with the arrows
-//   and keys": ImageGrid.
-// - :241 "CarouselMediaItem opens a lightbox over every slide of its
-//   carousel", :272 "CarouselMediaItem with href opens the URL instead of
-//   the lightbox" and :293 "CarouselMediaItem renders its image at the
-//   size's width": Carousel, CarouselMediaItem.
-// - :344 "toggles a Popover when its trigger is a Button": Popover,
-//   PopoverTrigger, PopoverContent (the Button only triggers it).
-// - :414 "Pressable with href opens the URL": Pressable.
 
 import 'package:a2ui_kit/a2ui_kit.dart';
+import 'package:a2ui_kit/src/components/standard/media/css_image.dart';
 import 'package:a2ui_kit/src/document/catalog_document.g.dart';
+import 'package:a2ui_kit/src/foundation/layout/block_width.dart';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
@@ -57,6 +50,12 @@ import '../helpers/parity.dart';
 Finder _imageWithAlt(String alt) => find.byWidgetPredicate(
   (widget) => widget is Image && widget.semanticLabel == alt,
   description: 'an image with the alt text "$alt"',
+);
+
+/// The ImageGrid's picture of [url].
+Finder _picture(String url) => find.byWidgetPredicate(
+  (widget) => widget is CssImage && widget.url == url,
+  description: 'the picture of $url',
 );
 
 /// Puts a loaded picture in the image cache for each of [urls], as a
@@ -87,8 +86,13 @@ bool _lightboxOpen(WidgetTester tester) =>
 String? _shownSrc(WidgetTester tester) {
   for (final element in find.byType(Image).evaluate()) {
     if (ModalRoute.of<Object?>(element) is! PopupRoute<Object?>) continue;
-    if (element.widget case Image(:final NetworkImage image)) {
-      return image.url;
+    if (element.widget case Image(:final image)) {
+      switch (image) {
+        case NetworkImage(:final url) ||
+            // Decoded at the size it shows.
+            ResizeImage(imageProvider: NetworkImage(:final url)):
+          return url;
+      }
     }
   }
   return null;
@@ -135,7 +139,200 @@ void main() {
     });
   });
 
+  group('ImageGrid', () {
+    // composites.test.tsx:188
+    testWidgets('ImageGrid renders every image and opens the lightbox on '
+        'click', (tester) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'ImageGrid',
+          'layout': 'bento',
+          'images': [
+            {'url': 'https://example.com/1.png', 'description': 'one'},
+            {
+              'url': 'https://example.com/2.png',
+              'description': 'two',
+              'caption': 'Two',
+            },
+            {'url': 'https://example.com/3.png', 'description': 'three'},
+          ],
+        },
+      ]);
+      // getAllByRole("img"), each found by its alt text.
+      expect(
+        [
+          for (final node
+              in find.semantics
+                  .byPredicate((node) => node.flagsCollection.isImage)
+                  .evaluate())
+            node.label,
+        ],
+        ['one', 'two', 'three'],
+      );
+      expect(find.text('Two'), findsOneWidget);
+      await tester.tap(_picture('https://example.com/1.png'));
+      await tester.pumpAndSettle();
+      expect(_shownSrc(tester), 'https://example.com/1.png');
+      await tester.tapAt(tester.getCenter(find.byType(Navigator)));
+      await tester.pumpAndSettle();
+      expect(_lightboxOpen(tester), isFalse);
+    });
+
+    // composites.test.tsx:214
+    testWidgets('ImageGrid lightbox walks through all images with the arrows '
+        'and keys', (tester) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'ImageGrid',
+          'images': [
+            {'url': 'https://example.com/1.png', 'description': 'one'},
+            {'url': 'https://example.com/2.png', 'description': 'two'},
+            {'url': 'https://example.com/3.png', 'description': 'three'},
+          ],
+        },
+      ]);
+      await tester.tap(_picture('https://example.com/2.png'));
+      await tester.pumpAndSettle();
+      expect(_shownSrc(tester), 'https://example.com/2.png');
+      expect(find.text('2 / 3'), findsOneWidget);
+      await tester.tap(_button(tester, 'Next image'));
+      await tester.pumpAndSettle();
+      expect(_shownSrc(tester), 'https://example.com/3.png');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(_shownSrc(tester), 'https://example.com/1.png');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(_shownSrc(tester), 'https://example.com/3.png');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(_lightboxOpen(tester), isFalse);
+    });
+  });
+
+  group('CarouselMediaItem', () {
+    // composites.test.tsx:241
+    testWidgets('CarouselMediaItem opens a lightbox over every slide of its '
+        'carousel', (tester) async {
+      await _loaded(tester, [
+        for (final slide in ['a', 'b', 'c']) 'https://example.com/$slide.png',
+      ]);
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Carousel',
+          'children': ['a', 'b', 'c'],
+        },
+        for (final slide in ['a', 'b', 'c'])
+          {
+            'id': slide,
+            'component': 'CarouselMediaItem',
+            'url': 'https://example.com/$slide.png',
+            'description': slide.toUpperCase(),
+            // Narrow, so that the second slide is in view.
+            'size': 'sm',
+          },
+      ]);
+      await tester.tap(find.bySemanticsLabel('B'));
+      await tester.pumpAndSettle();
+      expect(_shownSrc(tester), 'https://example.com/b.png');
+      expect(find.text('2 / 3'), findsOneWidget);
+      await tester.tap(_button(tester, 'Next image'));
+      await tester.pumpAndSettle();
+      expect(_shownSrc(tester), 'https://example.com/c.png');
+    });
+
+    // composites.test.tsx:272
+    testWidgets('CarouselMediaItem with href opens the URL instead of the '
+        'lightbox', (tester) async {
+      final launcher = fakeUrlLauncher();
+      await _loaded(tester, ['https://example.com/a.png']);
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Carousel',
+          'children': ['a'],
+        },
+        {
+          'id': 'a',
+          'component': 'CarouselMediaItem',
+          'url': 'https://example.com/a.png',
+          'description': 'A',
+          'href': 'https://copilotkit.ai',
+        },
+      ]);
+      await tester.tap(find.bySemanticsLabel('A'));
+      await tester.pumpAndSettle();
+      expect(launcher.opened, [openedInNewTab('https://copilotkit.ai')]);
+      expect(_lightboxOpen(tester), isFalse);
+    });
+
+    // composites.test.tsx:293
+    testWidgets("CarouselMediaItem renders its image at the size's width", (
+      tester,
+    ) async {
+      await _loaded(tester, ['https://example.com/a.png']);
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Carousel',
+          'children': ['a'],
+        },
+        {
+          'id': 'a',
+          'component': 'CarouselMediaItem',
+          'url': 'https://example.com/a.png',
+          'description': 'slide',
+          'size': 'sm',
+          'children': ['t'],
+        },
+        {'id': 't', 'component': 'Caption', 'text': 'Slide A'},
+      ]);
+      expect(tester.getSize(find.bySemanticsLabel('slide')).width, 160);
+      expect(find.text('Slide A'), findsOneWidget);
+    });
+  });
+
   group('Image lightbox and Popover trigger', () {
+    // composites.test.tsx:344
+    testWidgets('toggles a Popover when its trigger is a Button', (
+      tester,
+    ) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Popover',
+          'children': ['t', 'c'],
+        },
+        {
+          'id': 't',
+          'component': 'PopoverTrigger',
+          'children': ['b'],
+        },
+        {
+          'id': 'b',
+          'component': 'Button',
+          'label': 'Open',
+          'variant': 'default',
+        },
+        {
+          'id': 'c',
+          'component': 'PopoverContent',
+          'children': ['x'],
+        },
+        {'id': 'x', 'component': 'Text', 'text': 'Popover body'},
+      ]);
+      expect(find.text('Popover body'), findsNothing);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Popover body'), findsOneWidget);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Popover body'), findsNothing);
+    });
+
     // composites.test.tsx:313
     testWidgets('opens the image full-screen on click and closes on Escape', (
       tester,
@@ -203,6 +400,23 @@ void main() {
         contains(openedInNewTab('https://docs.copilotkit.ai')),
       );
       expect(view.actions, isEmpty);
+    });
+
+    // composites.test.tsx:414
+    testWidgets('Pressable with href opens the URL', (tester) async {
+      final launcher = fakeUrlLauncher();
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Pressable',
+          'href': 'https://copilotkit.ai',
+          'children': ['t'],
+        },
+        {'id': 't', 'component': 'Text', 'text': 'Go'},
+      ]);
+      await tester.tap(find.text('Go'));
+      await tester.pump();
+      expect(launcher.opened, [openedInNewTab('https://copilotkit.ai')]);
     });
 
     // composites.test.tsx:386
@@ -539,7 +753,7 @@ void main() {
           .ancestor(of: find.text('Half'), matching: find.byType(ClipRRect))
           .first;
       final parent = find
-          .ancestor(of: card, matching: find.byType(Align))
+          .ancestor(of: card, matching: find.byType(CssBlockWidth))
           .first;
       // A percent the length can't resolve would fill the whole width.
       expect(tester.getSize(card).width, tester.getSize(parent).width / 2);
@@ -577,7 +791,10 @@ void main() {
       Finder card(String title) => find
           .ancestor(of: find.text(title), matching: find.byType(ClipRRect))
           .first;
-      expect(tester.getSize(card('One')).width, 120);
+      // 120px, less its share of what 120 + 8 + 360 (the other's
+      // `width: 100%`) is over the Row: 128 * 120 / 480.
+      expect(tester.getSize(card('One')).width, 88);
+      expect(tester.getSize(card('Two')).width, 264);
       expect(tester.getSize(card('Pin')).width, 120);
       expect(
         tester.getTopLeft(card('Rest')).dx,
@@ -609,7 +826,7 @@ void main() {
           )
           .first;
       final root = tester.renderObject<RenderBox>(
-        find.ancestor(of: card, matching: find.byType(Align)).first,
+        find.ancestor(of: card, matching: find.byType(CssBlockWidth)).first,
       );
       expect(tester.getSize(card).width, 120);
       final offered = root.constraints;

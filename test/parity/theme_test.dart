@@ -28,9 +28,8 @@
 // - :56, the theme rule's specificity over an app rule on `.a2ui-surface`:
 //   no counterpart, since Flutter has no cascade (a surface reads the
 //   nearest A2uiKitTheme, test/foundation/theme_test.dart).
-//
-// Later phase (no Dart yet):
-// - theme.test.ts:6, a theme with only `mapStyle` (the Map component).
+// - :6, a theme with only `mapStyle`: the kit's map style is an option
+//   (A2uiKitOptions.mapTiles), not part of its theme.
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:flutter/material.dart';

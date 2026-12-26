@@ -19,4 +19,5 @@ PulseIndicator, Carousel, CarouselItem, MapView, RouteMap, LocationCard,
 PlaceList, WeatherCard, ProfileCard, ReceiptCard, EventCard, StockTicker,
 RecipeCard, LinkCard, Citation, Avatar, AvatarGroup, DataTable and
 RadialProgress are built too. Blueprint is built and stays opt-in
-(`includeBlueprint`); it is not one of the 121. Standard `Map` is still todo.
+(`includeBlueprint`); it is not one of the 121. The last 40 (what was left of tiers 2 to 5, standard `Map` included)
+were built on 2026-12-26 in one go, at the user's word (DEV-017): all 121 are built, none of these 40 signed off yet.

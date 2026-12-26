@@ -4,8 +4,9 @@
 // chromium@159.0.8154.13/, read, never ported as code):
 // third_party/blink/renderer/core/css/selector_checker.cc:3863-3902
 // (`MatchesFocusVisiblePseudoClass`), core/input/keyboard_event_manager.cc:
-// 355-359, core/dom/node.cc:3644-3660 (`UpdateHadKeyboardEvent`) and
-// core/dom/element.cc:8907-8909; and for when a touch focuses (on a tap),
+// 355-359, core/dom/node.cc:3644-3660 (`UpdateHadKeyboardEvent`),
+// core/dom/element.cc:8907-8909 and core/dom/document.cc:6111-6115 (the last
+// focus type); and for when a touch focuses (on a tap),
 // core/input/gesture_manager.cc:198-345 with ui/events/gesture_detection/
 // gesture_detector.cc, gesture_configuration.h and
 // gesture_provider_config_helper.cc. The one home of the `:focus-visible`
@@ -20,15 +21,19 @@ import 'package:flutter/widgets.dart';
 
 /// Whether the focus of one element matches `:focus-visible`, by
 /// Chromium's rule: the element has the focus, and it takes text input, or
-/// its focus did not come from a pointer press, or a key went down since
-/// (with Ctrl, Alt and Meta all up; Shift and Escape count).
+/// the last focus the user gave did not come from a pointer press, or a key
+/// went down since (with Ctrl, Alt and Meta all up; Shift and Escape count).
 ///
 /// selector_checker.cc:3893-3902: `is_text_input || !last_focus_from_mouse
 /// || had_keyboard_event`; keyboard_event_manager.cc:355-359 counts a
 /// keydown towards it only with no Ctrl, Alt or Meta; a mouse focus clears
 /// it (element.cc:8907-8909), and a press on the element that already has
 /// the focus changes nothing (element.cc:8900-8905). Focus a pointer press
-/// gave (mouse, touch or pen) is a mouse focus. Flutter's highlight mode is
+/// gave (mouse, touch or pen) is a mouse focus. Both are the document's, not
+/// the element's: focus from code is no focus the user gave (document.cc:
+/// 6111-6115), so a dialog opened with the mouse shows no ring on the
+/// button it focuses, nor its trigger when the mouse closes it, and one
+/// opened with the keyboard shows both. Flutter's highlight mode is
 /// not this rule (a mouse press never changes it, and desktop starts in
 /// `traditional`), so the element tracks how its focus came: wrap it in
 /// [listen], which also gives it the focus on a press, as a browser gives
@@ -42,7 +47,13 @@ class FocusVisibility extends ChangeNotifier {
     node.addListener(_focusChanged);
     HardwareKeyboard.instance.addHandler(_key);
     _focused = node.hasPrimaryFocus;
+    _shown = visible;
   }
+
+  /// How the document was last focused, by its [FocusManager].
+  static final Expando<_LastFocus> _documents = Expando();
+
+  _LastFocus get _last => _documents[FocusManager.instance] ??= _LastFocus();
 
   /// The element's focus node.
   final FocusNode node;
@@ -52,11 +63,13 @@ class FocusVisibility extends ChangeNotifier {
 
   bool _focused = false;
   bool _pressing = false;
-  bool _fromPointer = false;
-  bool _hadKey = false;
+
+  /// What the listeners were last told of [visible].
+  bool _shown = false;
 
   /// Whether the element's focus matches `:focus-visible`.
-  bool get visible => _focused && (textInput || !_fromPointer || _hadKey);
+  bool get visible =>
+      _focused && (textInput || !_last.fromPointer || _last.hadKey);
 
   /// [child], the element's box, with its presses tracked: a press focuses
   /// the element (unless [focusOnPress] is false or the node cannot take
@@ -149,34 +162,37 @@ class FocusVisibility extends ChangeNotifier {
   /// and whether it is still a tap.
   ({int pointer, Offset down, bool tap})? _touch;
 
-  void _set(void Function() change) {
-    final was = visible;
-    change();
-    if (visible != was) notifyListeners();
+  void _update() {
+    final now = visible;
+    if (now == _shown) return;
+    _shown = now;
+    notifyListeners();
   }
 
   void _focusChanged() {
     final focused = node.hasPrimaryFocus;
     // A press on the element that already has the focus changes nothing.
     if (focused == _focused) return;
-    _set(() {
-      _focused = focused;
-      if (focused) {
-        _fromPointer = _pressing;
-        _hadKey = false;
-      }
-    });
+    _focused = focused;
+    if (focused && _pressing) {
+      _last
+        ..fromPointer = true
+        ..hadKey = false;
+    }
+    _update();
   }
 
   bool _key(KeyEvent event) {
-    if (event is! KeyDownEvent || !_focused) return false;
+    if (event is! KeyDownEvent) return false;
     final keyboard = HardwareKeyboard.instance;
     if (keyboard.isControlPressed ||
         keyboard.isAltPressed ||
         keyboard.isMetaPressed) {
       return false;
     }
-    _set(() => _hadKey = true);
+    // Every element hears the key; the one with the focus may show its ring.
+    _last.hadKey = true;
+    _update();
     return false;
   }
 
@@ -188,4 +204,13 @@ class FocusVisibility extends ChangeNotifier {
   }
 }
 
-// PORT STATUS: confidence=medium todos=0 upstream=chromium@159.0.8154.13 third_party/blink/renderer/core/css/selector_checker.cc, core/input/keyboard_event_manager.cc, core/input/gesture_manager.cc, core/dom/node.cc, core/dom/element.cc, ui/events/gesture_detection/gesture_detector.cc
+/// The focus of a document as its user last gave it.
+class _LastFocus {
+  /// Whether it came from a pointer (`Document::LastFocusType` is `kMouse`).
+  bool fromPointer = false;
+
+  /// Whether a key went down since (`Document::HadKeyboardEvent`).
+  bool hadKey = false;
+}
+
+// PORT STATUS: confidence=medium todos=0 upstream=chromium@159.0.8154.13 third_party/blink/renderer/core/css/selector_checker.cc, core/input/keyboard_event_manager.cc, core/input/gesture_manager.cc, core/dom/node.cc, core/dom/element.cc, core/dom/document.cc, ui/events/gesture_detection/gesture_detector.cc

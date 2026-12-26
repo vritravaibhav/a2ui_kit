@@ -28,6 +28,8 @@ class A2uiMapTiles {
     this.darkStyleUri = _darkMatter,
     this.streetsStyleUri = _voyager,
     this.libertyStyleUri = _liberty,
+    this.standardStyleUri = _positron,
+    this.standardDarkStyleUri = _openFreeMapDark,
     this.attribution,
     this.offline = false,
     this.placeholderColor = const Color(0xfff2efe9),
@@ -49,6 +51,10 @@ class A2uiMapTiles {
   static const _darkMatter =
       'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
   static const _liberty = 'https://tiles.openfreemap.org/styles/liberty';
+  // The standard Map's `DEFAULT_MAP_STYLE` and `DEFAULT_DARK_MAP_STYLE`
+  // (shared standard/map-helpers.ts:12-17).
+  static const _positron = 'https://tiles.openfreemap.org/styles/positron';
+  static const _openFreeMapDark = 'https://tiles.openfreemap.org/styles/dark';
 
   /// MapLibre style URL for light / auto-light maps.
   final String lightStyleUri;
@@ -61,6 +67,14 @@ class A2uiMapTiles {
 
   /// MapLibre style URL for [A2uiMapBasemap.liberty].
   final String libertyStyleUri;
+
+  /// MapLibre style URL of the standard `Map` in a light theme: CopilotKit's
+  /// `theme: { mapStyle }`, OpenFreeMap Positron by default.
+  final String standardStyleUri;
+
+  /// MapLibre style URL of the standard `Map` in a dark theme: CopilotKit's
+  /// `theme: { dark: { mapStyle } }`, OpenFreeMap Dark by default.
+  final String standardDarkStyleUri;
 
   /// The credit the (i) control shows for every basemap, linking to
   /// OpenStreetMap's copyright page. Null shows each default style's own
@@ -83,6 +97,23 @@ class A2uiMapTiles {
             text: '© CARTO © OpenStreetMap contributors',
             url: 'https://carto.com/attributions',
           );
+  }
+
+  /// The credit of the standard `Map`'s styles, a text and the page it links
+  /// to for each part: [attribution], or else OpenFreeMap's own line (the
+  /// `attribution` of its tiles).
+  List<({String text, String? url})> get standardCredit {
+    final own = attribution;
+    if (own != null) {
+      return [(text: own, url: 'https://www.openstreetmap.org/copyright')];
+    }
+    return const [
+      (text: 'OpenFreeMap', url: 'https://openfreemap.org'),
+      (text: ' ', url: null),
+      (text: '© OpenMapTiles', url: 'https://www.openmaptiles.org/'),
+      (text: ' Data from ', url: null),
+      (text: 'OpenStreetMap', url: 'https://www.openstreetmap.org/copyright'),
+    ];
   }
 
   /// When true, the canvas paints [placeholderColor] and loads no tiles.
@@ -109,4 +140,4 @@ class A2uiMapTiles {
   }
 }
 
-// PORT STATUS: confidence=high todos=0 upstream=examples/showcases/a2ui-playground/src/a2ui/catalog/renderers/map/geo.ts
+// PORT STATUS: confidence=high todos=0 upstream=examples/showcases/a2ui-playground/src/a2ui/catalog/renderers/map/geo.ts, packages/shared/src/generative-ui/standard/map-helpers.ts

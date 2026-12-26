@@ -11,7 +11,8 @@ import 'package:flutter/painting.dart';
 /// The series colours are `A2uiPlaygroundTokens.chart` (`--ts-chart-*`).
 @immutable
 class A2uiChartColors with Diagnosticable {
-  /// Colours with every value given.
+  /// Colours with every value given; [treemapLabel], which came after the
+  /// others, is the playground's unless given.
   const A2uiChartColors({
     required this.foreground,
     required this.muted,
@@ -29,6 +30,7 @@ class A2uiChartColors with Diagnosticable {
     required this.tooltipShadow,
     required this.shimmer,
     required this.deltaNeutralFill,
+    this.treemapLabel = const Color(0xff0e0e18),
   });
 
   /// The playground's light chart colours.
@@ -48,6 +50,8 @@ class A2uiChartColors with Diagnosticable {
     heatLegendLow: oklch(.965, .006, 285),
     heatInkHigh: oklch(.2, .02, 292),
     heatInkLow: oklch(.32, .01, 285),
+    // charts.tsx:1399 (`labelFill`), the same in both looks.
+    treemapLabel: oklch(.17, .02, 285),
     tooltipBackground: oklch(1, 0, 0, .97),
     tooltipForeground: oklch(.22, .008, 285),
     tooltipBorder: oklch(.21, .012, 285, .1),
@@ -75,6 +79,7 @@ class A2uiChartColors with Diagnosticable {
     heatLegendLow: oklch(.24, .008, 285),
     heatInkHigh: oklch(.18, .02, 292),
     heatInkLow: oklch(.86, .01, 285),
+    treemapLabel: oklch(.17, .02, 285),
     tooltipBackground: oklch(.2, .006, 285, .94),
     tooltipForeground: oklch(.95, .004, 285),
     tooltipBorder: oklch(1, 0, 0, .1),
@@ -115,6 +120,10 @@ class A2uiChartColors with Diagnosticable {
   /// A value on a weak heat cell (`--a2-heat-ink-lo`).
   final Color heatInkLow;
 
+  /// A cell's name on a Treemap: the playground's `labelFill`, a near-black
+  /// violet in both looks (charts.tsx:1399).
+  final Color treemapLabel;
+
   /// The tooltip's fill (`--a2-tooltip-bg`).
   final Color tooltipBackground;
 
@@ -152,6 +161,7 @@ class A2uiChartColors with Diagnosticable {
     Color? heatLegendLow,
     Color? heatInkHigh,
     Color? heatInkLow,
+    Color? treemapLabel,
     Color? tooltipBackground,
     Color? tooltipForeground,
     Color? tooltipBorder,
@@ -169,6 +179,7 @@ class A2uiChartColors with Diagnosticable {
     heatLegendLow: heatLegendLow ?? this.heatLegendLow,
     heatInkHigh: heatInkHigh ?? this.heatInkHigh,
     heatInkLow: heatInkLow ?? this.heatInkLow,
+    treemapLabel: treemapLabel ?? this.treemapLabel,
     tooltipBackground: tooltipBackground ?? this.tooltipBackground,
     tooltipForeground: tooltipForeground ?? this.tooltipForeground,
     tooltipBorder: tooltipBorder ?? this.tooltipBorder,
@@ -195,6 +206,7 @@ class A2uiChartColors with Diagnosticable {
       heatLegendLow: c(a.heatLegendLow, b.heatLegendLow),
       heatInkHigh: c(a.heatInkHigh, b.heatInkHigh),
       heatInkLow: c(a.heatInkLow, b.heatInkLow),
+      treemapLabel: c(a.treemapLabel, b.treemapLabel),
       tooltipBackground: c(a.tooltipBackground, b.tooltipBackground),
       tooltipForeground: c(a.tooltipForeground, b.tooltipForeground),
       tooltipBorder: c(a.tooltipBorder, b.tooltipBorder),
@@ -217,6 +229,7 @@ class A2uiChartColors with Diagnosticable {
       other.heatLegendLow == heatLegendLow &&
       other.heatInkHigh == heatInkHigh &&
       other.heatInkLow == heatInkLow &&
+      other.treemapLabel == treemapLabel &&
       other.tooltipBackground == tooltipBackground &&
       other.tooltipForeground == tooltipForeground &&
       other.tooltipBorder == tooltipBorder &&
@@ -236,6 +249,7 @@ class A2uiChartColors with Diagnosticable {
     heatLegendLow,
     heatInkHigh,
     heatInkLow,
+    treemapLabel,
     tooltipBackground,
     tooltipForeground,
     tooltipBorder,

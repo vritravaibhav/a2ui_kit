@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:a2ui_flutter/a2ui_flutter.dart';
+import 'package:a2ui_kit/src/components/item_styles.dart' show OwnWidth;
 import 'package:a2ui_kit/src/components/node_guard.dart' show isDrawnChild;
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/css/css_length.dart';
 import 'package:a2ui_kit/src/foundation/icons/lucide.dart';
 import 'package:a2ui_kit/src/foundation/interaction/actions.dart';
+import 'package:a2ui_kit/src/foundation/interaction/click_capture.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:a2ui_kit/src/foundation/layout/box_style.dart';
 import 'package:a2ui_kit/src/foundation/layout/render_css_flex.dart';
@@ -133,7 +135,9 @@ Widget buildList(
         hasConnector: hasConnector,
         maxMarkerSize: view.maxMarkerSize,
         ordinal: isItem ? ordinal : null,
-        child: buildChild(child),
+        child: horizontal
+            ? buildChild(child)
+            : OwnWidth(node: child, child: buildChild(child)),
       );
       if (isItem) ordinal++;
       // Other children sit in the list's padding without a marker.
@@ -214,7 +218,10 @@ Widget buildListItem(
   final children = [
     for (final child in view.children)
       if (isDrawnChild(child))
-        KeyedSubtree(key: NodeKey(child.instanceId), child: buildChild(child)),
+        KeyedSubtree(
+          key: NodeKey(child.instanceId),
+          child: OwnWidth(node: child, child: buildChild(child)),
+        ),
   ];
   Widget item = ListItemBody(
     label: view.label,
@@ -516,6 +523,11 @@ class _ListItemBodyState extends State<ListItemBody> {
     // it (data.tsx:509-521), so React remounts `row` and its children when
     // the action comes or goes (with `disabled`). Ported as is (§0).
     if (onPick == null) return row;
+    void press() {
+      ClickCapture.notify(context);
+      onPick();
+    }
+
     final radius = BorderRadius.circular(theme.radius('xs') ?? 4);
     return Semantics(
       button: true,
@@ -523,15 +535,16 @@ class _ListItemBodyState extends State<ListItemBody> {
       child: FocusableActionDetector(
         focusNode: _node,
         mouseCursor: SystemMouseCursors.click,
+        shortcuts: buttonShortcuts,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => onPick(),
+            onInvoke: (_) => press(),
           ),
         },
         child: _focus.listen(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: onPick,
+            onTap: press,
             child: FocusRing(
               visible: _focus.visible,
               borderRadius: radius,

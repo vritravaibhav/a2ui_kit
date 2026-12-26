@@ -70,7 +70,10 @@ Widget buildFlow(
             key: NodeKey(resolved[i].instanceId),
             child: CssGridItem(
               placement: placements[i],
-              child: buildChild(resolved[i]),
+              child: OwnWidth(
+                node: resolved[i],
+                child: buildChild(resolved[i]),
+              ),
             ),
           ),
       ],

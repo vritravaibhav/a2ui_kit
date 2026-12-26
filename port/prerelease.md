@@ -111,6 +111,8 @@ source. Remove a line when it is fixed or decided, in the commit that does it.
   clipped. Decide what a viewBox drawing does (Chrome on Android's text autosizing is not in the fetched sources).
 - Flutter breaks a word longer than its line by characters (a Title "Photosynthesis:" at 320px and text scale 2.0);
   CSS lets it overflow. A documented difference, or follow CSS? (the running review, question 2)
+  Since 2026-12-26 a Text that a Row squeezes keeps its words whole, as CSS, while they end inside the Row
+  (`A2uiFlexItemStyle.keepsWords`).
 - Decide with the user: in the playground and Material looks (`tableEdges` false), a children-mode table's cells
   have no side padding, as the playground's `display: contents` wrapper makes every cell first and last child
   (catalog.ts:93-110, styles.ts:75-76); neighbouring columns' text touches. An app can set `tableEdges: true`.
@@ -214,3 +216,48 @@ source. Remove a line when it is fixed or decided, in the commit that does it.
 - a2ui_core still reports `CYCLIC_REFERENCE` for a cycle, which upstream does not (`node_resolver.dart:565-570`).
 - Retry's look: Chromium's `html.css` is not fetched, so the browser's own `<button>` look is not drawn (`TODO(port)`
   in `node_guard.dart`).
+
+## The last 40 components (reviewed on `port/remaining-components`, on top of 96a5299)
+
+- Map: the credit is a line that can't be folded (upstream a `<details open>`); the gesture hint is under the popups and
+  the credit, not over them; the arrow keys on a focused marker don't move the map; the keyboard's easing is
+  `easeOutQuad`, not maplibre's `t(2-t)`.
+- HtmlView off the web: headings and table cells have no heading or table role.
+- HtmlView off the web: new `html` keeps the old scroll offset; upstream's frame starts at the top. A `#section` link
+  scrolls to its section, where Chromium loads the page around the frame into it.
+- Video on the web: a YouTube `url` replaced while it plays goes back to the poster; upstream keeps playing
+  (media.tsx:723).
+- Map: Tab passes over the pins out of view; MapLibre's stay Tab stops (its marker.ts:495).
+- Favicon: a negative `size` draws nothing (Chromium ignores it and shows the icon at its own 64px), and a framed one
+  under 6px keeps its size (6 by 6 there, its border and padding).
+- A `width` or `minWidth` larger than the place (a phone's surface, a Grid's cell, a List's row) stops at the place's
+  width, where a browser lets the box run over the edge.
+- Gauge at 320px and text scale 2: the label's ends touch the feet of the arc.
+- DateTimeInput: opening Material's picker counts as leaving the field, so a failed check shows behind the dialog and
+  stays after Cancel.
+- SegmentedControl, Slider, DateTimeInput: with a literal value, "holds a value" looks at the literal, not the user's
+  edit, so a failed check waits for the blur.
+- TextArea with `autoResize`: its box is 2px taller than upstream's (`scrollHeight` leaves out the border), and follows
+  the agent's data after the first edit; upstream resizes only on typing.
+- Pressable: its `tooltip` and `onVisible` wrappers come and go with their props, so its content remounts.
+- Tabs: a tab whose `child` is a binding is refused by a2ui_core, which checks a message against the catalog's schema
+  (queued in `test/parity/validate_operation_test.dart`).
+- FlashcardFlip's texts, Modal's title, Accordion's titles and texts (and many older components' plain texts) break the
+  line at a `\n`, where a browser shows a space: to be decided for the whole package.
+- A Modal inside an open Popover: Escape in the dialog closes the dialog alone; upstream it also reaches the Popover and
+  closes both.
+- Tabs that hold a Column that holds the same Tabs: drawn twice before the cyclic reference is reported; upstream cuts
+  it at once.
+- CodeBlock's file name breaks inside the word in a narrow Row (320px at text scale 2, or two side by side); a Text there
+  keeps its words since 2026-12-26 (`keepsWords`).
+- A held Space presses a chip or a Radio again and again (`standard/inputs/focus_target.dart`); a browser clicks once, on
+  release. Pressable is right to repeat.
+- No test holds these (the running review broke each on purpose, and every test still passed): Combobox's expanded state
+  for a screen reader, DateTimeInput taking the focus as it opens, the left and right arrows in an Accordion, a key's or
+  a screen reader's press on a tab or on a Modal's trigger heard by an overlay around it.
+- Each `a2uiKitCatalog()` takes about 11 MB: the docs could say to build it once.
+- FocusableScrollBox: Space doesn't scroll the box while a focusable that is no control (a Tooltip's trigger) has the
+  focus.
+- Carousel in a container with `align: start` is as wide as its slides; upstream's wrapper is `width: 100%`.
+- A surface whose page leaves it its own width: Timeline, TagList, Agenda and StatGroup are as wide as their content;
+  upstream they fill the page.

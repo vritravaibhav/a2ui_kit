@@ -50,6 +50,18 @@ const Map<String, String?> noticeSections = {
   '@tanstack/charts': 'TanStack Charts',
   // The DataTable's sorting, search and pages.
   '@tanstack/table-core': 'TanStack Table',
+  // The standard Map's pin, popup placement and gesture numbers.
+  'maplibre-gl': 'MapLibre GL JS',
+  // The Combobox's search and list.
+  'cmdk': 'cmdk',
+  // The DatePicker's calendar and its dates.
+  'react-day-picker': 'react-day-picker',
+  'date-fns': 'date-fns',
+  // The ButtonGroup's and ChipSelect's roles and keys.
+  '@radix-ui/react-toggle-group': 'Radix UI',
+  '@radix-ui/react-roving-focus': 'Radix UI',
+  // The CodeBlock's colours.
+  'sugar-high': 'sugar-high',
   'recharts': 'recharts',
   'decimal.js-light': 'decimal.js-light',
   'es-toolkit': 'es-toolkit',
@@ -62,6 +74,8 @@ const Map<String, String?> noticeSections = {
   'd3-shape': 'd3',
   'd3-time': 'd3',
   'd3-time-format': 'd3',
+  'd3-hierarchy': 'd3-hierarchy',
+  'd3-sankey': 'd3-sankey',
   // recharts reaches d3's scales through it; what is ported is d3's.
   'victory-vendor': 'd3',
   'whatwg-url': 'whatwg-url',
@@ -233,7 +247,11 @@ Map<String, int> skippedTestsIn(String report) {
 /// skips the run reports in their files; a row that states no count claims
 /// 0. A parity file the run does not hold is an issue too.
 List<String> skipCountIssues(String tsv, Map<String, int> skipped) {
-  final lines = tsv.split('\n').where((l) => l.trim().isNotEmpty).toList();
+  // A checkout on Windows ends its lines with \r\n.
+  final lines = const LineSplitter()
+      .convert(tsv)
+      .where((l) => l.trim().isNotEmpty)
+      .toList();
   if (lines.isEmpty) return const [];
   final header = lines.first.split('\t');
   final fileColumn = header.indexOf('parity_file');

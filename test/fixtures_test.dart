@@ -37,7 +37,11 @@ void main() {
         expect(find.text('CopilotKit'), findsOneWidget);
         // The TextField's label and the second Table's header cell.
         expect(find.text('Name'), findsNWidgets(2));
-        expect(find.text('Plan'), findsOneWidget);
+        // The Select's label and the title of the Tabs' first tab.
+        expect(find.text('Plan'), findsNWidgets(2));
+        expect(find.text('Plan panel'), findsOneWidget);
+        expect(find.text('Front side'), findsOneWidget);
+        expect(find.text('Thinking'), findsOneWidget);
         expect(find.text('Annual billing'), findsOneWidget);
         expect(find.text('Size'), findsOneWidget);
         expect(find.text('Submit'), findsOneWidget);

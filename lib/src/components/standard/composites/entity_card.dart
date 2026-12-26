@@ -6,6 +6,7 @@ import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/css/css_length.dart';
 import 'package:a2ui_kit/src/foundation/interaction/actions.dart';
+import 'package:a2ui_kit/src/foundation/interaction/click_capture.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:a2ui_kit/src/foundation/interaction/links.dart';
 import 'package:a2ui_kit/src/foundation/media/network_image.dart';
@@ -16,7 +17,6 @@ import 'package:a2ui_kit/src/functions/calc.dart'
 import 'package:a2ui_kit/src/theme/a2ui_kit_theme.dart';
 import 'package:a2ui_kit/src/theme/tokens.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// The standard `EntityCard`: one product, place, person or listing.
@@ -88,31 +88,40 @@ Widget buildEntityCard(
       : card;
   // LayoutBuilder can't answer intrinsic queries; CssGrid/CssFlex ask for
   // them, so width is resolved in a render object instead.
-  return Align(
-    alignment: Alignment.topLeft,
-    child: _EntityCardWidth(
-      width: view.width,
-      spacingStep: theme.spacingStep,
-      child: framed,
-    ),
+  return _EntityCardWidth(
+    width: view.width,
+    spacingStep: theme.spacingStep,
+    fillsRow: !horizontal,
+    child: framed,
   );
 }
 
 /// Sizes an EntityCard to `width` (spacing steps or a percent) without a
-/// LayoutBuilder, so a Grid measuring the card does not throw.
+/// LayoutBuilder, so a Grid measuring the card does not throw. A place that
+/// gives the card its width has read `width` already (flexItemStyleOf).
+///
+/// With [fillsRow] the card is as high as a stretched row, as its vertical
+/// layout is; a horizontal card keeps its content's height
+/// (`alignSelf: start`, composites.tsx:533-535).
 class _EntityCardWidth extends SingleChildRenderObjectWidget {
   const _EntityCardWidth({
     required this.width,
     required this.spacingStep,
+    required this.fillsRow,
     required Widget child,
   }) : super(child: child);
 
   final Object? width;
   final double spacingStep;
+  final bool fillsRow;
 
   @override
   _RenderEntityCardWidth createRenderObject(BuildContext context) =>
-      _RenderEntityCardWidth(width: width, spacingStep: spacingStep);
+      _RenderEntityCardWidth(
+        width: width,
+        spacingStep: spacingStep,
+        fillsRow: fillsRow,
+      );
 
   @override
   void updateRenderObject(
@@ -121,14 +130,19 @@ class _EntityCardWidth extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..width = width
-      ..spacingStep = spacingStep;
+      ..spacingStep = spacingStep
+      ..fillsRow = fillsRow;
   }
 }
 
 class _RenderEntityCardWidth extends RenderProxyBox {
-  _RenderEntityCardWidth({required Object? width, required double spacingStep})
-    : _width = width,
-      _spacingStep = spacingStep;
+  _RenderEntityCardWidth({
+    required Object? width,
+    required double spacingStep,
+    required bool fillsRow,
+  }) : _width = width,
+       _spacingStep = spacingStep,
+       _fillsRow = fillsRow;
 
   Object? _width;
   Object? get width => _width;
@@ -146,6 +160,14 @@ class _RenderEntityCardWidth extends RenderProxyBox {
     markNeedsLayout();
   }
 
+  bool _fillsRow;
+  bool get fillsRow => _fillsRow;
+  set fillsRow(bool value) {
+    if (_fillsRow == value) return;
+    _fillsRow = value;
+    markNeedsLayout();
+  }
+
   double? _resolvedWidth(double maxWidth) {
     final asked = A2uiLength.steps(
       _width,
@@ -160,12 +182,15 @@ class _RenderEntityCardWidth extends RenderProxyBox {
   // the parent's constraints straight through, so a CssFlex or CssGrid
   // measuring the card dry got a full-width card's height and baseline.
   BoxConstraints _childConstraints(BoxConstraints constraints) {
-    final width = _resolvedWidth(constraints.maxWidth);
+    final width = constraints.hasTightWidth
+        ? constraints.maxWidth
+        : _resolvedWidth(constraints.maxWidth);
     return width == null
         ? constraints
         : BoxConstraints(
             minWidth: width,
             maxWidth: width,
+            minHeight: _fillsRow ? constraints.minHeight : 0,
             maxHeight: constraints.maxHeight,
           );
   }
@@ -212,13 +237,20 @@ class _RenderEntityCardWidth extends RenderProxyBox {
     size = _sizeOf(child.size, constraints);
   }
 
+  // A place that measures the card's height does so at the width it will
+  // give it, a percentage already taken.
+  double _measuredAt(double place) => math.min(
+    A2uiLength.steps(_width, step: _spacingStep)?.resolve() ?? place,
+    place,
+  );
+
   @override
   double computeMinIntrinsicHeight(double width) =>
-      child?.getMinIntrinsicHeight(_resolvedWidth(width) ?? width) ?? 0;
+      child?.getMinIntrinsicHeight(_measuredAt(width)) ?? 0;
 
   @override
   double computeMaxIntrinsicHeight(double width) =>
-      child?.getMaxIntrinsicHeight(_resolvedWidth(width) ?? width) ?? 0;
+      child?.getMaxIntrinsicHeight(_measuredAt(width)) ?? 0;
 
   @override
   double computeMinIntrinsicWidth(double height) {
@@ -514,6 +546,11 @@ class _CardPressState extends State<_CardPress> {
 
   void _changed() => setState(() {});
 
+  void _press() {
+    ClickCapture.notify(context);
+    widget.onPress();
+  }
+
   @override
   void dispose() {
     _focus
@@ -534,15 +571,11 @@ class _CardPressState extends State<_CardPress> {
       child: FocusableActionDetector(
         focusNode: _node,
         mouseCursor: SystemMouseCursors.click,
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
-          SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
-        },
+        shortcuts: buttonShortcuts,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
-              if (_node.hasPrimaryFocus) widget.onPress();
+              if (_node.hasPrimaryFocus) _press();
               return null;
             },
           ),
@@ -550,7 +583,7 @@ class _CardPressState extends State<_CardPress> {
         child: _focus.listen(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: widget.onPress,
+            onTap: _press,
             child: FocusRing(
               visible: _focus.visible,
               borderRadius: widget.borderRadius,

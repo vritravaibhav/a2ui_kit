@@ -36,6 +36,7 @@ class RowEndText extends InheritedWidget {
 /// `scrollable` scrolls the content along the main axis. Unless [wired] is
 /// false (GridItem's React renderer wires neither), `onVisible` fires once
 /// when the container shows and a known ARIA `role` becomes semantics.
+/// [leading] are widgets of the component's own before the children.
 Widget flexContainer(
   BuildContext context, {
   required ComponentProps props,
@@ -45,6 +46,7 @@ Widget flexContainer(
   required CardPosition childPosition,
   bool isRow = false,
   bool wired = true,
+  List<Widget> leading = const [],
 }) {
   final resolved = children.where(isDrawnChild).toList();
   final step = css.theme.spacingStep;
@@ -79,7 +81,10 @@ Widget flexContainer(
         return CssFlex(
           flex: flex,
           box: box,
-          children: [for (var i = 0; i < resolved.length; i++) item(i)],
+          children: [
+            ...leading,
+            for (var i = 0; i < resolved.length; i++) item(i),
+          ],
         );
       }
       // overflow: auto. The box stays put and its padded content scrolls;
@@ -107,7 +112,10 @@ Widget flexContainer(
               child: CssFlex(
                 flex: flex,
                 box: A2uiBoxStyle(padding: box.padding),
-                children: [for (var i = 0; i < resolved.length; i++) item(i)],
+                children: [
+                  ...leading,
+                  for (var i = 0; i < resolved.length; i++) item(i),
+                ],
               ),
             ),
           ],

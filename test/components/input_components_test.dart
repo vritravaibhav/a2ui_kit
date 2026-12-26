@@ -42,7 +42,84 @@ Map<String, Object?> _event(String name, [Map<String, Object?>? context]) => {
   'event': {'name': name, 'context': ?context},
 };
 
+/// What an app on the web gives Enter and Space (`_defaultWebShortcuts`,
+/// flutter 3.47.9 widgets/app.dart:1308-1318): Enter is Material's buttons'
+/// own intent there.
+const Map<ShortcutActivator, Intent> _webShortcuts = {
+  SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.enter): ButtonActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.tab): NextFocusIntent(),
+};
+
 void main() {
+  group('Enter and Space press a button on the web too', () {
+    for (final (name, components) in <(String, List<Map<String, Object?>>)>[
+      (
+        'Button',
+        [
+          {
+            'id': 'root',
+            'component': 'Button',
+            'label': 'Go',
+            'onClick': {
+              'event': {'name': 'go'},
+            },
+          },
+        ],
+      ),
+      (
+        'Callout',
+        [
+          {
+            'id': 'root',
+            'component': 'Callout',
+            'text': 'Mind the gap.',
+            'actionLabel': 'Go',
+            'onAction': {
+              'event': {'name': 'go'},
+            },
+          },
+        ],
+      ),
+      (
+        'ListItem',
+        [
+          {
+            'id': 'root',
+            'component': 'List',
+            'children': ['i'],
+          },
+          {
+            'id': 'i',
+            'component': 'ListItem',
+            'label': 'Go',
+            'action': {
+              'event': {'name': 'go'},
+            },
+          },
+        ],
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final surfaces = TestSurfaces()..create(components);
+        addTearDown(surfaces.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            shortcuts: _webShortcuts,
+            home: Scaffold(body: A2uiSurface(surface: surfaces.surface)),
+          ),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(surfaces.actions.map((action) => action.name), ['go', 'go']);
+      });
+    }
+  });
+
   group('Button', () {
     testWidgets('sends onClick and draws each variant', (tester) async {
       final surfaces = await pumpComponents(tester, theme: _playground, [

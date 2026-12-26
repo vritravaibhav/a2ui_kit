@@ -4,6 +4,7 @@ import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/icons/lucide.dart';
 import 'package:a2ui_kit/src/foundation/interaction/checks.dart';
 import 'package:a2ui_kit/src/foundation/interaction/envelope.dart';
+import 'package:a2ui_kit/src/foundation/interaction/focus_scroll.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:a2ui_kit/src/foundation/interaction/form_scope.dart';
 import 'package:a2ui_kit/src/foundation/node_watch.dart';
@@ -38,7 +39,7 @@ Widget buildSelect(
   ChildWidgetBuilder buildChild,
 ) {
   final view = SelectProps(props);
-  return _SelectView(
+  return KitSelect(
     label: view.label,
     options: InputOption.listOf(view.options),
     value: asInputText(props.value('value')),
@@ -58,8 +59,12 @@ Widget buildSelect(
   );
 }
 
-class _SelectView extends StatefulWidget {
-  const _SelectView({
+/// A native select as a Material menu: the control of Select, and of
+/// DateTimeInput's list of times, which stands without a frame ([framed]
+/// false) inside a field of its own.
+class KitSelect extends StatefulWidget {
+  /// A select of [options].
+  const KitSelect({
     required this.options,
     required this.value,
     required this.size,
@@ -76,34 +81,87 @@ class _SelectView extends StatefulWidget {
     this.icon,
     this.check,
     this.write,
+    this.framed = true,
+    this.invalid = false,
+    this.customValidity,
+    this.onBlur,
+    this.onReport,
+    super.key,
   });
+
+  /// Whether it draws its label above it and its failed check under it. An
+  /// unframed one is named by [label] and leaves both to the field it is in.
+  final bool framed;
+
+  /// Whether it is invalid for screen readers, whatever its [check].
+  final bool invalid;
+
+  /// The message of its custom validity (`setCustomValidity`), which holds a
+  /// Form back before its other constraints; null for none.
+  final String? customValidity;
+
+  /// Runs when the focus leaves it.
+  final VoidCallback? onBlur;
+
+  /// Shows the message of a constraint that held a Form back, for an
+  /// unframed one.
+  final ValueChanged<String>? onReport;
 
   /// The envelope's name: its `Field` is a group of that name (`NodeView`'s
   /// node), and the `<select>` takes it too (`controlAria`,
   /// inputs.tsx:1137).
   final KitEnvelope envelope;
 
+  /// The visible label.
   final String? label;
+
+  /// The options, without the empty one.
   final List<InputOption> options;
+
+  /// The chosen option's value.
   final String value;
+
+  /// The value as the props give it, for the checks' "has a value" rule.
   final Object? rawValue;
+
+  /// The empty option's text, unless there is a [clearLabel].
   final String? placeholder;
+
+  /// Whether there is always an empty option.
   final bool clearable;
+
+  /// The empty option's text.
   final String? clearLabel;
+
+  /// Whether a Form needs an option chosen.
   final bool required;
+
+  /// Whether it is greyed out and does not open.
   final bool disabled;
+
+  /// A Lucide icon before the text.
   final String? icon;
+
+  /// Whether it fills the width.
   final bool block;
+
+  /// The control size.
   final A2uiControlSize size;
+
+  /// Pill corners, else 8px.
   final bool pill;
+
+  /// The failed check of its `checks`.
   final FailedCheck? check;
+
+  /// Writes a choice to the bound path, or null for a literal value.
   final bool Function(Object? value)? write;
 
   @override
-  State<_SelectView> createState() => _SelectViewState();
+  State<KitSelect> createState() => _KitSelectState();
 }
 
-class _SelectViewState extends State<_SelectView> implements FormFieldValidity {
+class _KitSelectState extends State<KitSelect> implements FormFieldValidity {
   final MenuController _menu = MenuController();
   late final FocusNode _focus = FocusNode(debugLabel: 'a2ui Select');
 
@@ -133,7 +191,7 @@ class _SelectViewState extends State<_SelectView> implements FormFieldValidity {
   bool _edited = false;
 
   @override
-  void didUpdateWidget(_SelectView oldWidget) {
+  void didUpdateWidget(KitSelect oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.write != null || (!_edited && widget.value != oldWidget.value)) {
       _value = widget.value;
@@ -188,23 +246,30 @@ class _SelectViewState extends State<_SelectView> implements FormFieldValidity {
   bool get blocksImplicitSubmission => false;
 
   @override
-  String? get validationMessage =>
-      // A value no option has leaves a native select with no option
-      // chosen, so its value is "" too.
-      !widget.disabled &&
-          widget.required &&
-          (_value.isEmpty ||
-              !widget.options.any((option) => option.value == _value))
-      ? FormValidationMessages.selectItem
-      : null;
+  String? get validationMessage {
+    if (widget.disabled) return null;
+    if (widget.customValidity != null) return widget.customValidity;
+    // A value no option has leaves a native select with no option chosen,
+    // so its value is "" too.
+    return widget.required &&
+            (_value.isEmpty ||
+                !widget.options.any((option) => option.value == _value))
+        ? FormValidationMessages.selectItem
+        : null;
+  }
 
   @override
   void reportValidity(String message) {
-    setState(() {
-      _reported = message;
-      _touched = true;
-    });
-    _focus.requestFocus();
+    final onReport = widget.onReport;
+    if (onReport != null) {
+      onReport(message);
+    } else {
+      setState(() {
+        _reported = message;
+        _touched = true;
+      });
+    }
+    focusAndShow(_focus);
   }
 
   @override
@@ -325,9 +390,10 @@ class _SelectViewState extends State<_SelectView> implements FormFieldValidity {
       // popup; here a button with that state (Flutter's combobox role has
       // no semantics checks and fails them in debug, INV-003).
       expanded: _menu.isOpen,
+      isRequired: widget.required ? true : null,
       // `aria-invalid={check.invalid || undefined}` (inputs.tsx:1126): a
       // failed error check shown. A Select has no `invalid` prop.
-      validationResult: checkValidation(shown),
+      validationResult: checkValidation(shown, invalid: widget.invalid),
       child: FocusableActionDetector(
         focusNode: _focus,
         enabled: !widget.disabled,
@@ -335,7 +401,9 @@ class _SelectViewState extends State<_SelectView> implements FormFieldValidity {
             ? SystemMouseCursors.forbidden
             : SystemMouseCursors.click,
         onFocusChange: (focused) {
-          if (!focused) setState(() => _touched = true);
+          if (focused) return;
+          setState(() => _touched = true);
+          widget.onBlur?.call();
         },
         shortcuts: const {
           SingleActivator(LogicalKeyboardKey.arrowDown): _StepIntent(1),
@@ -350,15 +418,16 @@ class _SelectViewState extends State<_SelectView> implements FormFieldValidity {
           ),
         },
         child: _visibility.listen(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.disabled
-                ? null
-                : () {
-                    _focus.requestFocus();
-                    _menu.isOpen ? _menu.close() : _menu.open();
-                  },
-            child: box,
+          // A disabled `<select>` takes the tap and does nothing, so a
+          // Pressable around it is not pressed (as [FocusTarget]).
+          child: Semantics(
+            onTap: widget.disabled ? null : _toggleMenu,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: widget.disabled ? () {} : _toggleMenu,
+              child: box,
+            ),
           ),
         ),
       ),
@@ -370,7 +439,13 @@ class _SelectViewState extends State<_SelectView> implements FormFieldValidity {
         child: box,
       );
     }
+    if (!widget.framed) return box;
     return FieldFrame(label: label, check: reported ?? shown, control: box);
+  }
+
+  void _toggleMenu() {
+    _focus.requestFocus();
+    _menu.isOpen ? _menu.close() : _menu.open();
   }
 
   Widget _optionItem(InputOption option, {required bool selected}) {

@@ -173,6 +173,7 @@ class A2uiFlexItemStyle {
     this.maxHeight,
     this.alignSelf,
     this.autoMarginStart = false,
+    this.keepsWords = false,
   });
 
   /// A CSS default item.
@@ -214,6 +215,13 @@ class A2uiFlexItemStyle {
   /// the free space before it, so it sits flush right).
   final bool autoMarginStart;
 
+  /// Whether the item is a text that a row may squeeze below its longest
+  /// word (`min-width: 0`), which then runs into the space beside it, as
+  /// CSS breaks no word (`overflow-wrap: normal`). A word that would run
+  /// past the row's end breaks, so that it can be read: a browser scrolls
+  /// the page to it, a Flutter page does not.
+  final bool keepsWords;
+
   /// A copy with the given values replaced.
   A2uiFlexItemStyle copyWith({
     double? grow,
@@ -232,6 +240,7 @@ class A2uiFlexItemStyle {
     maxHeight: maxHeight,
     alignSelf: alignSelf ?? this.alignSelf,
     autoMarginStart: autoMarginStart ?? this.autoMarginStart,
+    keepsWords: keepsWords,
   );
 
   @override
@@ -247,7 +256,8 @@ class A2uiFlexItemStyle {
       other.maxWidth == maxWidth &&
       other.maxHeight == maxHeight &&
       other.alignSelf == alignSelf &&
-      other.autoMarginStart == autoMarginStart;
+      other.autoMarginStart == autoMarginStart &&
+      other.keepsWords == keepsWords;
 
   @override
   int get hashCode => Object.hash(
@@ -262,6 +272,7 @@ class A2uiFlexItemStyle {
     maxHeight,
     alignSelf,
     autoMarginStart,
+    keepsWords,
   );
 
   @override

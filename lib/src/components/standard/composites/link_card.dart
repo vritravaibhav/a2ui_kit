@@ -71,12 +71,11 @@ Widget buildLinkCard(
       button: true,
       label: name,
       onTap: send,
-      child: ExcludeSemantics(
-        child: Activatable(
-          onActivate: send,
-          borderRadius: BorderRadius.circular(radius),
-          child: card,
-        ),
+      child: Activatable(
+        excludeSemantics: true,
+        onActivate: send,
+        borderRadius: BorderRadius.circular(radius),
+        child: card,
       ),
     );
   } else if (href != null) {
@@ -85,12 +84,11 @@ Widget buildLinkCard(
       link: true,
       label: name,
       onTap: open,
-      child: ExcludeSemantics(
-        child: Activatable(
-          onActivate: open,
-          borderRadius: BorderRadius.circular(radius),
-          child: card,
-        ),
+      child: Activatable(
+        excludeSemantics: true,
+        onActivate: open,
+        borderRadius: BorderRadius.circular(radius),
+        child: card,
       ),
     );
   } else {

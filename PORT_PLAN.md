@@ -108,7 +108,8 @@ sentence, and adds the macros. The package exposes both documents, so a Dart age
   array) and `ComponentId` (one id). They may sit inside arrays of objects: `Tabs.tabs[].child`,
   `Accordion.items[].child`, Table cells `{componentId}` resolved from `cellComponents`. `a2ui_core`'s
   `ComponentRefMap` finds top-level refs and refs one array deep, which covers every case here. Phase 1 adds a test
-  that it finds all of them.
+  that it finds all of them. `a2ui_core` mounts such a ref only in a list whose schema takes no binding, and every prop
+  here takes one, so `Tabs` and `Accordion` mount theirs through `NestedChildren` (`components/nested_children.dart`).
 - **Events** are `Action` props (`onClick`, `onSubmit`, `onVisible`, `onAction`, `onFollowUp`, …). The renderer calls
   them with the arguments given in Appendix A (`{}` for almost all; `List.action` passes `{index, label, value}`,
   `EntityCard` passes `{label}`, `FollowUp` passes `{message}`). The model's binding adds the event name and context.
@@ -1151,8 +1152,7 @@ Where the code departs from this plan, or cannot match CopilotKit, found while b
 
 24. `Blueprint` (the playground agent's stand-in) draws when `A2uiKitOptions.includeBlueprint` is set, and
     stays out of the exported catalog. The gallery and the replays turn it on. See Appendix A.
-25. `standard-all.json`'s TextArea draws nothing until phase 4, though TextField's `longText` already is one.
-26. `a2ui_flutter` does not export its write-back helper, so a2ui_kit has its own (`valueWriter`).
+25. `a2ui_flutter` does not export its write-back helper, so a2ui_kit has its own (`valueWriter`).
 
 ### Phase 1a (foundation, layout and text basics)
 

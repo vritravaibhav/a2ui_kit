@@ -28,11 +28,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 /// The value axes' tick count (`valueAxis`: `ticks.count` 5).
-const double _valueTickCount = 5;
+const double kValueTickCount = 5;
 
 /// TanStack's default `maxFocusDistance`.
 // @tanstack/charts 1.1.0 dist/renderer.js:910-912
-const double _defaultFocusDistance = 48;
+const double kTanstackFocusDistance = 48;
 
 /// A tick of an axis: where it is and its text.
 @immutable
@@ -53,7 +53,8 @@ class SceneMark {
   /// A mark.
   const SceneMark(this.kind, this.rect, {this.value, this.series, this.color});
 
-  /// What it is: `bar`, `dot`, `point`, `line`, `area`.
+  /// What it is: `bar`, `dot`, `point`, `line`, `area`, `ring`, `cell`,
+  /// `label`, `wick`, `body`, `link`, `node`, `track`, `value`.
   final String kind;
 
   /// Its box (a dot's centre is the box's centre).
@@ -125,7 +126,7 @@ abstract class TanstackScene extends PlotScene {
 
   /// How far from a point the pointer still focuses it
   /// (`maxFocusDistance`).
-  double get maxFocusDistance => _defaultFocusDistance;
+  double get maxFocusDistance => kTanstackFocusDistance;
 
   /// The point [focus] names (its primary point), or null.
   TanstackPoint? primaryOf(PlotFocus focus) =>
@@ -312,8 +313,9 @@ abstract class TanstackScene extends PlotScene {
 
 /// The pieces the cartesian scenes share: the layout of the axes, the
 /// grid and the labels.
-abstract class _CartesianScene extends TanstackScene {
-  _CartesianScene(super.size, super.style);
+abstract class CartesianScene extends TanstackScene {
+  /// A cartesian scene of [size] in [style].
+  CartesianScene(super.size, super.style);
 
   /// The layout of the plot and its axes.
   late TanstackCartesianLayout layout;
@@ -333,8 +335,13 @@ abstract class _CartesianScene extends TanstackScene {
   /// The left tick labels drawn (thinned).
   List<String> get leftLabels => [for (final l in layout.yLabels) l.text];
 
-  /// Lays the axes out and keeps their ticks.
-  void lay(TanstackAxisGuide x, TanstackAxisGuide y) {
+  /// Lays the axes out and keeps their ticks. The labels of the marks
+  /// ([markLabels]) push the margins out as the axes' labels do.
+  void lay(
+    TanstackAxisGuide x,
+    TanstackAxisGuide y, {
+    List<TanstackLabel> Function(Rect chart)? markLabels,
+  }) {
     layout = TanstackCartesianLayout.resolve(
       size: size,
       text: style.text,
@@ -342,6 +349,7 @@ abstract class _CartesianScene extends TanstackScene {
       titleColor: style.titleColor,
       x: x,
       y: y,
+      markLabels: markLabels,
     );
     bottomTicks = [
       for (final t in layout.xTicks ?? const <TanstackTick>[])
@@ -416,7 +424,7 @@ enum LineAreaKind {
 /// first-appearance order (padding .25 for lines, .02 for areas); y a nice
 /// linear scale asked for 5 ticks over a dashed grid; monotone curves in data
 /// order; the crosshair and the focus ring of the focused point.
-class LineAreaScene extends _CartesianScene {
+class LineAreaScene extends CartesianScene {
   /// The scene of [rows] at [size].
   LineAreaScene({
     required Size size,
@@ -519,7 +527,7 @@ class LineAreaScene extends _CartesianScene {
       yValues,
       // A stacked area has no y1, so its channel takes in 0.
       includeZero: extents != null,
-      niceCount: _valueTickCount,
+      niceCount: kValueTickCount,
     );
     final yTick = playgroundTickFormatter(format, unit);
     final xKeys = xDomainOf(rows);
@@ -559,7 +567,7 @@ class LineAreaScene extends _CartesianScene {
       ),
       TanstackAxisGuide(
         ticks: (chart) => [
-          for (final t in yScale.ticks(_valueTickCount))
+          for (final t in yScale.ticks(kValueTickCount))
             TanstackTick(t, yScale.map(t, chart.bottom, chart.top), yTick(t)),
         ],
       ),
@@ -932,7 +940,7 @@ class _Bar {
 /// stacked (diverging from 0); bars at most 18px (grouped) or 40px thick,
 /// 22px when horizontal; the value end rounded 4px, of a stack only its
 /// outer ends.
-class BarScene extends _CartesianScene {
+class BarScene extends CartesianScene {
   /// The scene of [rows] at [size].
   BarScene({
     required Size size,
@@ -1023,12 +1031,12 @@ class BarScene extends _CartesianScene {
         for (var i = 0; i < rows.length; i++) y1Of(i),
       ],
       includeZero: true,
-      niceCount: _valueTickCount,
+      niceCount: kValueTickCount,
     );
     final tick = playgroundTickFormatter(format, unit);
     final band = BandScale.padded(categories, _multi ? .24 : .32);
     List<TanstackTick> valueTicks(double from, double to) => [
-      for (final t in valueScale.ticks(_valueTickCount))
+      for (final t in valueScale.ticks(kValueTickCount))
         TanstackTick(t, valueScale.map(t, from, to), tick(t)),
     ];
     List<TanstackTick> bandTicks(double from, double to, int max) => [
@@ -1314,7 +1322,7 @@ class ScatterPoint {
 /// 1,000; dots of radius 5 (or 3.5 + √(size / largest) × 11) filled at
 /// 55%, no outline; the focused dot fills at 95% with a focus ring, the
 /// others fade to 45%.
-class ScatterScene extends _CartesianScene {
+class ScatterScene extends CartesianScene {
   /// The scene of [scatter] at [size].
   ScatterScene({
     required Size size,
@@ -1359,7 +1367,7 @@ class ScatterScene extends _CartesianScene {
     final xValues = [for (final p in scatter) p.x];
     final yScale = tanstackLinearScale([
       for (final p in scatter) p.y,
-    ], niceCount: _valueTickCount);
+    ], niceCount: kValueTickCount);
     TanstackLinearScale xScale(Rect chart) => tanstackLinearScale(
       xValues,
       niceCount: tanstackTickCount(length: chart.width, x: true),
@@ -1394,7 +1402,7 @@ class ScatterScene extends _CartesianScene {
                 fontWeight: FontWeight.w500,
               ),
         ticks: (chart) => [
-          for (final t in yScale.ticks(_valueTickCount))
+          for (final t in yScale.ticks(kValueTickCount))
             TanstackTick(t, yScale.map(t, chart.bottom, chart.top), yTick(t)),
         ],
       ),

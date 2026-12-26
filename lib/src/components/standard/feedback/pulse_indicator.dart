@@ -1,5 +1,6 @@
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
+import 'package:a2ui_kit/src/foundation/layout/bottom_baseline.dart';
 import 'package:a2ui_kit/src/foundation/node_watch.dart';
 import 'package:a2ui_kit/src/foundation/scope.dart';
 import 'package:a2ui_kit/src/theme/tokens.dart';
@@ -51,14 +52,10 @@ Widget buildPulseIndicator(
     );
   }
   final label = view.label;
-  if (label == null) {
-    return ExcludeSemantics(child: dot);
-  }
-  return Semantics(
-    image: true,
-    label: label,
-    child: ExcludeSemantics(child: dot),
-  );
+  // `inline-block` with no text in it: it stands on a line by its bottom.
+  final box = BottomBaseline(child: ExcludeSemantics(child: dot));
+  if (label == null) return box;
+  return Semantics(image: true, label: label, child: box);
 }
 
 Widget _disc(double size, Color color) => SizedBox(

@@ -2,7 +2,8 @@
 // packages/react-core/src/v2/generative-ui/standard/__tests__/data.test.tsx
 // (MIT, (c) Atai Barkai). Each test names its upstream line.
 //
-// Parity for: List, ListItem, Chart, Table, TableSection, TableRow, TableCell
+// ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
+// Parity for: List, ListItem, Chart, Table, TableSection, TableRow, TableCell, Map
 //
 // Upstream renders the data components alone (`dataComponents`) with a
 // test-only `Label` leaf; these tests render the standard catalog
@@ -63,11 +64,17 @@
 // node labelled "Cost" that holds the table node (INV-034's figure group),
 // in the test with the table below (:394).
 //
-// Later phase (no Dart yet):
-// - Map: :375 (the list of places without maplibre-gl; a pick writes the
-//   bound path).
-// - The map style filter guard, Map's helpers `guardNumericFilter` and
-//   `guardStyleFilters`: :410, :423, :432.
+// - :391 `[data-a2ui-map="fallback"]` and :395 no `data-collapsed` (in
+//   :376): what a page without maplibre-gl shows, the list in the map's
+//   place. The kit always has its map, so the list lies hidden under it, for
+//   a screen reader and the keyboard, as upstream's does with maplibre-gl.
+//   Its names, its texts and its picks are tested; when it shows is tested
+//   in standard_map_test.dart.
+// - :410, :423 and :432 `guardNumericFilter` and `guardStyleFilters`: they
+//   rewrite the filters of a MapLibre style so that maplibre-gl logs no
+//   warning for a feature without the property ("the guard changes no
+//   result", map-helpers.ts). flutter_map_vector_tiles compares a missing
+//   property as unequal, without a warning, so the kit rewrites no style.
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:a2ui_kit/src/components/standard/data/chart.dart';
@@ -774,5 +781,60 @@ void main() {
         );
       },
     );
+  });
+
+  group('Map', () {
+    // data.test.tsx:376 (behaviour)
+    testWidgets('shows a list of places, and a pick writes the bound path', (
+      tester,
+    ) async {
+      final view = await renderStandard(
+        tester,
+        [
+          {
+            'id': 'root',
+            'component': 'Map',
+            'markers': [
+              {'label': 'Vienna', 'lat': 48.2, 'lng': 16.37},
+              {'label': 'Graz', 'lat': 47.07, 'lng': 15.44, 'category': 'City'},
+            ],
+            'selected': {'@path': '/city'},
+          },
+        ],
+        data: {'city': 'Vienna'},
+      );
+      SemanticsFinder button(String name) => find.semantics.byPredicate(
+        (node) => node.flagsCollection.isButton && node.label.contains(name),
+        describeMatch: (_) => 'a button named "$name"',
+      );
+      expect(
+        find.semantics.byPredicate(
+          (node) =>
+              node.role == SemanticsRole.list && node.label == 'Map places',
+        ),
+        findsOne,
+      );
+      // `aria-pressed`: a toggled button.
+      expect(
+        button('Vienna'),
+        isSemantics(hasToggledState: true, isToggled: true),
+      );
+      // Its `textContent`, a line for each of its texts.
+      expect(
+        button('Graz').evaluate().single.label,
+        'Graz\n47.0700, 15.4400 · City',
+      );
+      tester.semantics.tap(button('Graz'));
+      await tester.pump();
+      expect(view.dataAt('/city'), 'Graz');
+      expect(
+        button('Graz'),
+        isSemantics(hasToggledState: true, isToggled: true),
+      );
+      expect(
+        button('Vienna'),
+        isSemantics(hasToggledState: true, isToggled: false),
+      );
+    });
   });
 }

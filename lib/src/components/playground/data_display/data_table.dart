@@ -32,6 +32,7 @@ import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/css/css_length.dart';
 import 'package:a2ui_kit/src/foundation/format/chart_format.dart';
 import 'package:a2ui_kit/src/foundation/icons/lucide.dart';
+import 'package:a2ui_kit/src/foundation/interaction/focus_scroll.dart';
 import 'package:a2ui_kit/src/foundation/layout/box_style.dart';
 import 'package:a2ui_kit/src/foundation/layout/html_table.dart';
 import 'package:a2ui_kit/src/foundation/layout/render_css_flex.dart';
@@ -1120,6 +1121,7 @@ class _SearchState extends State<_Search> {
     final field = TextField(
       controller: widget.controller,
       focusNode: widget.focus,
+      onTapOutside: (event) => blurAfterPress(widget.focus, event),
       onChanged: widget.onChanged,
       style: playgroundText(12.5, height: 1, color: tokens.foreground),
       cursorColor: tokens.foreground,
@@ -1300,35 +1302,35 @@ class _Pager extends StatelessWidget {
       enabled: enabled,
       label: label,
       onTap: enabled ? onPressed : null,
-      child: ExcludeSemantics(
-        child: IgnorePointer(
-          ignoring: !enabled,
-          child: ExcludeFocus(
-            excluding: !enabled,
-            child: Activatable(
-              onActivate: () {
-                if (enabled) onPressed();
-              },
-              // `rounded-[min(var(--radius-md),10px)]`.
-              borderRadius: BorderRadius.circular(8),
-              ringColor: A2uiColorToken.outlineRing,
-              ringOffset: 0,
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: Center(
-                  child: glyph == null
-                      ? const SizedBox.shrink()
-                      : LucideGlyph(
-                          glyph,
-                          size: 16,
-                          color: enabled
-                              ? tokens.foreground
-                              : tokens.mutedForeground.withValues(
-                                  alpha: tokens.mutedForeground.a * .4,
-                                ),
-                        ),
-                ),
+      child: IgnorePointer(
+        ignoring: !enabled,
+        child: ExcludeFocus(
+          excluding: !enabled,
+          child: Activatable(
+            excludeSemantics: true,
+            enabled: enabled,
+            onActivate: () {
+              if (enabled) onPressed();
+            },
+            // `rounded-[min(var(--radius-md),10px)]`.
+            borderRadius: BorderRadius.circular(8),
+            ringColor: A2uiColorToken.outlineRing,
+            ringOffset: 0,
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: Center(
+                child: glyph == null
+                    ? const SizedBox.shrink()
+                    : LucideGlyph(
+                        glyph,
+                        size: 16,
+                        color: enabled
+                            ? tokens.foreground
+                            : tokens.mutedForeground.withValues(
+                                alpha: tokens.mutedForeground.a * .4,
+                              ),
+                      ),
               ),
             ),
           ),

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_kit/src/components/node_guard.dart' show isDrawnChild;
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
+import 'package:a2ui_kit/src/components/standard/layout/carousel_media_item.dart'
+    show CarouselSlides;
 import 'package:a2ui_kit/src/components/standard/layout/container_css.dart';
 import 'package:a2ui_kit/src/components/standard/layout/containers.dart';
 import 'package:a2ui_kit/src/components/standard/layout/flex_container.dart';
@@ -95,7 +97,7 @@ Widget buildCarousel(
     container: true,
     label: label,
     explicitChildNodes: true,
-    child: content,
+    child: CarouselSlides(child: content),
   );
 }
 
@@ -147,6 +149,13 @@ class _CarouselTrackState extends State<_CarouselTrack> {
 
   bool Function(Object? value)? get _write =>
       valueWriter(widget.node, widget.props, 'activeIndex');
+
+  /// The slide the user scrolled to where `activeIndex` has no path to write
+  /// to: it wins over a newer literal too.
+  double? _edited;
+
+  double? get _activeIndex =>
+      (_write == null ? _edited : null) ?? widget.view.activeIndex;
 
   @override
   void initState() {
@@ -222,8 +231,13 @@ class _CarouselTrackState extends State<_CarouselTrack> {
   /// `if (index !== activeIndex) setActiveIndex(index)` (layout.tsx:647):
   /// compared with the prop as it is now, not with the last write.
   void _commitIndex(int index) {
-    if (widget.view.activeIndex == index) return;
-    _write?.call(index.toDouble());
+    if (_activeIndex == index) return;
+    if (_write case final write?) {
+      write(index.toDouble());
+    } else {
+      _edited = index.toDouble();
+      _scrollToPropIndex(animate: true);
+    }
   }
 
   int? _nearestIndex() {
@@ -295,7 +309,7 @@ class _CarouselTrackState extends State<_CarouselTrack> {
   /// value changes, and `scrollTo` does nothing when no slide has that
   /// index (it never clamps, so an empty carousel or a fraction is a no-op).
   void _scrollToPropIndex({required bool animate}) {
-    final raw = widget.view.activeIndex;
+    final raw = _activeIndex;
     if (raw == null || !raw.isFinite) return;
     if (_lastPropIndex == raw && animate) return;
     _lastPropIndex = raw;
@@ -431,32 +445,32 @@ class _ArrowButton extends StatelessWidget {
       enabled: enabled,
       label: label,
       onTap: enabled ? onPressed : null,
-      child: ExcludeSemantics(
-        child: AnimatedOpacity(
-          opacity: enabled ? 1 : 0,
-          duration: const Duration(milliseconds: 150),
-          child: IgnorePointer(
-            ignoring: !enabled,
-            child: ExcludeFocus(
-              excluding: !enabled,
-              child: Activatable(
-                onActivate: () {
-                  if (enabled) onPressed();
-                },
-                borderRadius: BorderRadius.circular(9999),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: fill,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: border),
-                    boxShadow: theme.shadow(A2uiShadowToken.sm),
-                  ),
-                  child: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: Center(
-                      child: LucideGlyph(icon, size: 16, color: foreground),
-                    ),
+      child: AnimatedOpacity(
+        opacity: enabled ? 1 : 0,
+        duration: const Duration(milliseconds: 150),
+        child: IgnorePointer(
+          ignoring: !enabled,
+          child: ExcludeFocus(
+            excluding: !enabled,
+            child: Activatable(
+              excludeSemantics: true,
+              enabled: enabled,
+              onActivate: () {
+                if (enabled) onPressed();
+              },
+              borderRadius: BorderRadius.circular(9999),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: fill,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: border),
+                  boxShadow: theme.shadow(A2uiShadowToken.sm),
+                ),
+                child: SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Center(
+                    child: LucideGlyph(icon, size: 16, color: foreground),
                   ),
                 ),
               ),
