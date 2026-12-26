@@ -1,6 +1,7 @@
 # Checks every pull request and every push to main: formatting, the
 # analyzer, the port's manifest and the tests (the package's and the example
-# app's). A pull request is ready to merge once this run is green.
+# app's), all but the golden images, which need a Mac (goldens.yml). A pull
+# request is ready to merge once this run and the Goldens run are green.
 name: CI
 
 on:
@@ -21,11 +22,9 @@ concurrency:
 jobs:
   check:
     name: Format, analyze, test
-    # macOS (Apple Silicon): the golden images are made on a Mac, and other
-    # platforms draw some of them differently (details.png is 3286 px tall on
-    # Windows, 3295 on macOS, 3325 on Linux; kpis.png's edges differ 0.12% on
-    # Linux). macOS runners are free for public repositories.
-    runs-on: macos-latest
+    # Linux: GitHub's free Macs run short, and a job that gets none within 15
+    # minutes is cancelled, which fails the run with no test run.
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out the code
@@ -57,19 +56,9 @@ jobs:
       - name: Port manifest is up to date
         run: dart run port/port_status.dart --check
 
-      - name: Package tests
-        run: flutter test
+      - name: Package tests (the golden images run in goldens.yml)
+        run: flutter test --exclude-tags golden
 
       - name: Example app tests
         working-directory: example
         run: flutter test
-
-      # When a golden test fails, its images (expected, actual, difference)
-      # are kept with the run, under "Artifacts" on the run's page.
-      - name: Keep the golden failure images
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: golden-failures
-          path: test/**/failures/
-          if-no-files-found: ignore

@@ -1,0 +1,56 @@
+# Compares the golden images on every pull request and every push to main.
+# Apart from ci.yml, because it needs a Mac: GitHub's free ones run short, and
+# a job that gets none within 15 minutes is cancelled. Then no image was
+# compared: run it again ("Re-run all jobs" on the run's page).
+name: Goldens
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # a "Run workflow" button in the Actions tab
+
+# The checks only read the repository; they can't push or comment.
+permissions:
+  contents: read
+
+# A new push to a pull request cancels that pull request's older run.
+concurrency:
+  group: goldens-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  goldens:
+    name: Golden images
+    # macOS (Apple Silicon): the golden images are made on a Mac, and other
+    # platforms draw some of them differently (details.png is 3286 px tall on
+    # Windows, 3295 on macOS, 3325 on Linux; kpis.png's edges differ 0.12% on
+    # Linux). macOS runners are free for public repositories.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.4 # the version the goldens were made with
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Golden images
+        run: flutter test --tags golden test/goldens
+
+      # When a golden test fails, its images (expected, actual, difference)
+      # are kept with the run, under "Artifacts" on the run's page.
+      - name: Keep the golden failure images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: test/**/failures/
+          if-no-files-found: ignore
