@@ -225,17 +225,24 @@ typedef TanstackPieSlice = ({
   double endAngle,
 });
 
-/// TanStack's `pie(rows, {gapAngle})` over a whole turn: each positive
-/// value takes its share of the turn less the gaps, in data order from 0,
-/// and a gap of [gapAngle] follows it (the last one too); a value of 0
-/// takes no angle and no gap. The slices' pad angle is 0.
+/// TanStack's `pie(rows, {startAngle, endAngle, gapAngle})`, a whole turn
+/// by default: each positive value takes its share of the sweep less the
+/// gaps, in data order from [startAngle], and a gap of [gapAngle] follows
+/// it (the last one too on a whole turn); a value of 0 takes no angle and
+/// no gap. The slices' pad angle is 0.
 // @tanstack/charts 1.1.0 dist/polar-pie.js:5-67 (`pie`, no order) and
 // dist/proportional-interval-internal.js:1-60
 // (`allocateProportionalIntervals`, `gapAfterLast` on a whole turn)
-List<TanstackPieSlice> tanstackPie(List<double> values, {double gapAngle = 0}) {
-  const start = 0.0;
-  const end = math.pi * 2;
-  const span = end - start;
+List<TanstackPieSlice> tanstackPie(
+  List<double> values, {
+  double gapAngle = 0,
+  double startAngle = 0,
+  double endAngle = math.pi * 2,
+}) {
+  final span = endAngle - startAngle;
+  // dist/polar-pie.js:4, 33 (`completeRevolution`)
+  final wholeTurn = (span.abs() - math.pi * 2).abs() <= 1e-12;
+  final direction = span < 0 ? -1.0 : 1.0;
   var positiveCount = 0;
   var unscaledTotal = 0.0;
   var maximum = 0.0;
@@ -248,13 +255,13 @@ List<TanstackPieSlice> tanstackPie(List<double> values, {double gapAngle = 0}) {
   final total = valueScale == 1
       ? unscaledTotal
       : values.fold<double>(0, (sum, weight) => sum + weight / valueScale);
-  // A whole turn, clockwise: `gapAfterLast` holds and the direction is 1
-  // (dist/polar-pie.js:33, 41).
-  final gapCount = positiveCount == 0 ? 0 : math.max(0, positiveCount - 1) + 1;
+  final gapCount = positiveCount == 0
+      ? 0
+      : math.max(0, positiveCount - 1) + (wholeTurn ? 1 : 0);
   final totalGap = gapCount * gapAngle;
   final drawableSpan = span.abs() - totalGap;
   final intervals = <TanstackPieSlice>[];
-  var cursor = start;
+  var cursor = startAngle;
   var remainingPositive = positiveCount;
   for (final weight in values) {
     final fraction = total == 0 ? 0.0 : weight / valueScale / total;
@@ -263,10 +270,10 @@ List<TanstackPieSlice> tanstackPie(List<double> values, {double gapAngle = 0}) {
     if (weight > 0) {
       remainingPositive -= 1;
       intervalEnd = remainingPositive == 0
-          ? end - gapAngle
-          : cursor + drawableSpan * fraction;
+          ? endAngle - (wholeTurn ? direction * gapAngle : 0)
+          : cursor + direction * drawableSpan * fraction;
       cursor = intervalEnd;
-      cursor += gapAngle;
+      if (remainingPositive > 0 || wholeTurn) cursor += direction * gapAngle;
     }
     intervals.add((
       fraction: fraction,

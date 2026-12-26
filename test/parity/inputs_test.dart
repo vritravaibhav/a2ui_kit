@@ -3,8 +3,7 @@
 // (MIT, (c) Atai Barkai). Each test names its upstream file and line.
 //
 // ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
-// Parity for: Button, CheckBox, Form, RadioGroup, Select, TextField, Column, Row, Text
-// Signals for: SegmentedControl
+// Parity for: Button, CheckBox, DateTimeInput, Form, Pressable, RadioGroup, SegmentedControl, Select, Slider, TextArea, TextField, Column, Row, Text
 //
 // Upstream renders a catalog of its own: the layout and input components
 // and a test-only `Label` leaf, a span that shows a data value. These
@@ -23,7 +22,13 @@
 //   `aria-description` is a node's hint, and `aria-hidden` leaves no node;
 // - `fireEvent.change` of a TextField: `enterText`; of a select: choosing
 //   the option in the Select's menu (RULEBOOK section 2: a native select is
-//   a Material menu), whose items are `select.options`;
+//   a Material menu), whose items are `select.options`; of a range input: a
+//   press where its thumb has the value; of a date or a time input: typing
+//   it into the Material picker the field opens, and Backspace for "" (a
+//   documented difference: the field is a button, whose value reads the
+//   date or time as the locale writes it, `10/23/2026` for `2026-10-23`);
+// - `form.checkValidity()`: whether every field of the Form's controller
+//   has no validation message (test/helpers/input_controls.dart);
 // - `forwardEvent` calls: `ParitySurface.actions`, where `componentId` is
 //   `sourceComponentId` and `SURFACE_ID` is `testSurfaceId`.
 //
@@ -32,35 +37,34 @@
 // :159, :166, :251, :263) assert the DOM element's class; the finders
 // above find a text field, a check box, a Select or a radio instead.
 //
-// Later phase (no Dart yet):
-// - :130 "keeps a literal value in local state and does not write the data
-//   model" (TextArea).
-// - :171 "writes a Slider value as a number and shows it with the unit"
-//   (Slider).
-// - :196 "writes a DateTimeInput date and clears it with the clear button"
-//   (DateTimeInput).
-// - :246, its SegmentedControl half: "Ent seg" is checked once the Select
-//   changes, and a click on "Team seg" sets the Select back to "team".
-// - :277 "moves the SegmentedControl selection and focus with the arrow
-//   keys, as one tab stop" (SegmentedControl).
-// - :478 "sends only the innermost event when a control inside a Pressable
-//   is used" and :505 "presses a Pressable with Enter, but not when Enter
-//   is on a Button inside it" (Pressable).
-// - The DateTimeInput tests: its helpers `splitDateTime`,
-//   `describeDateTime`, `timeSlots` and `timeInRange` (:538, :551, :571,
-//   :701, :718, :771, :787) and the component (:587, :621, :646, :670,
-//   :731, :796, :823, :844).
+// Translated (the test says how where it does):
+// - :277 `tabIndex` 0 and -1: whether the segment's focus node is skipped
+//   when Tab moves the focus; `document.activeElement`: the primary focus.
+// - :505 `fireEvent.keyDown(button, Enter)` sends no event at all, because
+//   jsdom makes no click of a key; a browser does, so Enter on the Button
+//   sends "button" here, and still not "outer". The Pressable's own name is
+//   its content's upstream; here its content is a node of its own, so the
+//   Pressable is the button node around the Button's.
+// - :646 `input.min` and `input.max`: a date's are the first and last date
+//   its picker offers; a time's are what a Form around the input holds back
+//   (the test adds one), since a time picker has no bounds.
+// - :701 sets `process.env.TZ` to Europe/Vienna, which a Dart program
+//   cannot do. The same value is described, and 2:30 of every day of the
+//   year with it, so a shift shows in whatever zone the tests run.
 
 import 'dart:ui' show CheckedState;
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/button.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/date_time_input.dart';
 import 'package:a2ui_kit/src/document/catalog_document.g.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/input_controls.dart';
 import '../helpers/parity.dart';
 
 /// The schema of [component] in the catalog document.
@@ -202,6 +206,23 @@ String _textContent(WidgetTester tester, Finder finder) {
   ].join();
 }
 
+/// The focus node of the control whose text is [label].
+FocusNode _focusNodeOf(WidgetTester tester, String label) =>
+    Focus.of(tester.element(find.text(label)), createDependency: false);
+
+/// The value of [date] and [time] in words: upstream's `inWords`.
+String _inWords(String date, String time, DateTimeMode mode) =>
+    describeDateTime((date: date, time: time), mode)!;
+
+/// A DateTimeInput with the id [id] and the [props], bound to `/when`.
+Map<String, Object?> _when(Map<String, Object?> props, {String id = 'root'}) =>
+    {
+      'id': id,
+      'component': 'DateTimeInput',
+      'value': {'@path': '/when'},
+      ...props,
+    };
+
 /// `PLAN_OPTIONS` (inputs.test.tsx:65).
 List<Map<String, Object?>> _planOptions() => [
   {'value': 'team', 'label': 'Team'},
@@ -325,6 +346,30 @@ void main() {
       },
     );
 
+    // inputs.test.tsx:130
+    testWidgets(
+      'keeps a literal value in local state and does not write the data model',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          [
+            {
+              'id': 'root',
+              'component': 'TextArea',
+              'label': 'Notes',
+              'value': 'Draft',
+            },
+          ],
+          data: {'notes': 'unchanged'},
+        );
+        expect(_textIn(tester, 'Notes'), 'Draft');
+        await tester.enterText(_textField('Notes'), 'Final');
+        await tester.pump();
+        expect(_textIn(tester, 'Notes'), 'Final');
+        expect(view.dataAt('/'), {'notes': 'unchanged'});
+      },
+    );
+
     // inputs.test.tsx:147
     testWidgets('writes a CheckBox state to its value path', (tester) async {
       final view = await renderStandard(
@@ -348,6 +393,60 @@ void main() {
       expect(view.dataAt('/annual'), isTrue);
       expect(_checkedState(_checkBoxes('Annual billing')), CheckedState.isTrue);
     });
+
+    // inputs.test.tsx:171
+    testWidgets(
+      'writes a Slider value as a number and shows it with the unit',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          [
+            {
+              'id': 'root',
+              'component': 'Slider',
+              'label': 'Seats',
+              'unit': 'users',
+              'value': {'@path': '/seats'},
+              'min': {'@path': '/limits/min'},
+              'max': {'@path': '/limits/max'},
+              'step': 1,
+            },
+          ],
+          data: {
+            'seats': 8,
+            'limits': {'min': 1, 'max': 50},
+          },
+        );
+        final range = singleNode(rangeInput('Seats'));
+        expect(range.minValue, '1');
+        expect(range.maxValue, '50');
+        expect(find.text('8 users'), findsOneWidget);
+        await tester.tapAt(thumbCentre(tester, range, 12, min: 1, max: 50));
+        await tester.pump();
+        expect(view.dataAt('/seats'), 12);
+        expect(find.text('12 users'), findsOneWidget);
+      },
+    );
+
+    // inputs.test.tsx:196
+    testWidgets(
+      'writes a DateTimeInput date and clears it with the clear button',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          [
+            _when({'label': 'Start date', 'clearable': true}),
+          ],
+          data: {'when': ''},
+        );
+        await chooseDate(tester, 'Start date', '01/05/2026');
+        expect(view.dataAt('/when'), '2026-01-05');
+        expect(_buttons('Clear'), findsOne);
+        await tester.tap(find.text('×'));
+        await tester.pump();
+        expect(view.dataAt('/when'), '');
+      },
+    );
   });
 
   group('standard inputs: options', () {
@@ -368,10 +467,52 @@ void main() {
         await _pick(tester, 'Enterprise');
         expect(view.dataAt('/plan'), 'enterprise');
         expect(_checkedState(_radios('enterprise')), CheckedState.isTrue);
-        // Later phase (SegmentedControl): "Ent seg" is checked, and a click
-        // on "Team seg" sets the Select back to "team". The SegmentedControl
-        // draws nothing yet; when this fails, it is built: port that half.
-        expect(find.text('Ent seg', findRichText: true), findsNothing);
+        expect(_checkedState(_radios('Ent seg')), CheckedState.isTrue);
+
+        await tester.tap(find.text('Team seg'));
+        await tester.pump();
+        expect(view.dataAt('/plan'), 'team');
+        // The Select's own value: what its button reads.
+        expect(
+          _single(
+            _nodes(
+              'the select',
+              (node) => node.flagsCollection.isButton && node.label == 'Plan',
+            ),
+          ).value,
+          'Team',
+        );
+      },
+    );
+
+    // inputs.test.tsx:277
+    testWidgets(
+      'moves the SegmentedControl selection and focus with the arrow keys, '
+      'as one tab stop',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          _planControls(),
+          data: {'plan': 'team', 'plans': _planOptions()},
+        );
+        final team = _focusNodeOf(tester, 'Team seg');
+        final enterprise = _focusNodeOf(tester, 'Ent seg');
+        expect(team.skipTraversal, isFalse);
+        expect(enterprise.skipTraversal, isTrue);
+
+        team.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        expect(view.dataAt('/plan'), 'enterprise');
+        expect(enterprise.hasPrimaryFocus, isTrue);
+        expect(enterprise.skipTraversal, isFalse);
+        expect(team.skipTraversal, isTrue);
+
+        // The arrow keys wrap at the end.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        expect(view.dataAt('/plan'), 'team');
       },
     );
 
@@ -654,6 +795,498 @@ void main() {
         expect(view.actionNames, ['lone-submit']);
       },
     );
+
+    // inputs.test.tsx:478
+    testWidgets(
+      'sends only the innermost event when a control inside a Pressable is '
+      'used',
+      (tester) async {
+        final view = await renderStandard(tester, [
+          {
+            'id': 'root',
+            'component': 'Pressable',
+            'children': ['inner', 'b'],
+            'onClick': {
+              'event': {'name': 'outer'},
+            },
+          },
+          {
+            'id': 'inner',
+            'component': 'Pressable',
+            'children': ['t'],
+            'onClick': {
+              'event': {'name': 'inner'},
+            },
+          },
+          {'id': 't', 'component': 'Text', 'text': 'Inner'},
+          {
+            'id': 'b',
+            'component': 'Button',
+            'label': 'Click',
+            'onClick': {
+              'event': {'name': 'button'},
+            },
+          },
+        ]);
+        await _click(tester, 'Click');
+        await tester.tap(find.text('Inner'));
+        await tester.pump();
+        expect(view.actionNames, ['button', 'inner']);
+      },
+    );
+
+    // inputs.test.tsx:505
+    testWidgets(
+      'presses a Pressable with Enter, but not when Enter is on a Button '
+      'inside it',
+      (tester) async {
+        final view = await renderStandard(tester, [
+          {
+            'id': 'root',
+            'component': 'Pressable',
+            'children': ['b'],
+            'onClick': {
+              'event': {'name': 'outer'},
+            },
+          },
+          {
+            'id': 'b',
+            'component': 'Button',
+            'label': 'Key',
+            'onClick': {
+              'event': {'name': 'button'},
+            },
+          },
+        ]);
+        // Two buttons, the Pressable around the Button.
+        final button = _buttons('Key');
+        expect(button, findsOne);
+        expect(
+          find.semantics.ancestor(
+            of: button,
+            matching: _nodes(
+              'the pressable',
+              (node) => node.flagsCollection.isButton,
+            ),
+          ),
+          findsOne,
+        );
+        // Tab meets the Pressable first, then the Button.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(_focusNodeOf(tester, 'Key').hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(view.actionNames, ['button']);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        expect(_focusNodeOf(tester, 'Key').hasPrimaryFocus, isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(view.actionNames, ['button', 'outer']);
+      },
+    );
+  });
+
+  group('standard inputs: DateTimeInput', () {
+    // inputs.test.tsx:538
+    test('splits an ISO value into its date and its time', () {
+      expect(splitDateTime('2026-10-23T14:30'), (
+        date: '2026-10-23',
+        time: '14:30',
+      ));
+      expect(splitDateTime('2026-10-23'), (date: '2026-10-23', time: ''));
+      expect(splitDateTime('09:15'), (date: '', time: '09:15'));
+      expect(splitDateTime(''), (date: '', time: ''));
+    });
+
+    // inputs.test.tsx:551
+    test('says the value in words with the hour of the day, and nothing for '
+        'an incomplete value', () {
+      final text = describeDateTime((
+        date: '2026-10-23',
+        time: '14:30',
+      ), DateTimeMode.datetime);
+      expect(text, contains('Oct 23, 2026'));
+      expect(text, contains('2:30'));
+      expect(text, contains('PM'));
+      expect(
+        describeDateTime((date: '', time: '09:05'), DateTimeMode.time),
+        '9:05 AM',
+      );
+      expect(
+        describeDateTime((date: '2026-10-23', time: ''), DateTimeMode.datetime),
+        isNull,
+      );
+      expect(
+        describeDateTime((date: 'soon', time: ''), DateTimeMode.date),
+        isNull,
+      );
+    });
+
+    // inputs.test.tsx:571
+    test('lists the times of a day step minutes apart within the bounds, '
+        'keeping a current off-step time', () {
+      expect(timeSlots(360), ['00:00', '06:00', '12:00', '18:00']);
+      expect(timeSlots(30, '09:00', '10:30'), [
+        '09:00',
+        '09:30',
+        '10:00',
+        '10:30',
+      ]);
+      expect(timeSlots(60, '09:00', '11:00', '09:45'), [
+        '09:00',
+        '09:45',
+        '10:00',
+        '11:00',
+      ]);
+    });
+
+    // inputs.test.tsx:587
+    testWidgets(
+      'shows a date and a time as two named fields under one label and '
+      'writes the value once both are set',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          [
+            _when({'label': 'Pickup', 'enableDate': true, 'enableTime': true}),
+          ],
+          data: {'when': ''},
+        );
+        final group = _nodes(
+          'the group named "Pickup"',
+          (node) => node.label == 'Pickup' && !node.flagsCollection.isButton,
+        );
+        expect(group, findsOne);
+        for (final name in ['Date', 'Time']) {
+          expect(
+            find.semantics.descendant(of: group, matching: dateTimeField(name)),
+            findsOne,
+          );
+        }
+        // `type` "date" and "time": which picker the field opens.
+        await chooseDate(tester, 'Date', '10/23/2026');
+        // Half a value is not a value.
+        expect(view.dataAt('/when'), '');
+        expect(dateTimeValue('Date'), '10/23/2026');
+        await chooseTime(tester, 'Time', '2', '30', 'PM');
+        expect(view.dataAt('/when'), '2026-10-23T14:30');
+        expect(
+          find.text(_inWords('2026-10-23', '14:30', DateTimeMode.datetime)),
+          findsOneWidget,
+        );
+        // Clearing the time clears the value and keeps the date.
+        await emptyDateTimeField(tester, 'Time');
+        expect(view.dataAt('/when'), '');
+        expect(dateTimeValue('Date'), '10/23/2026');
+      },
+    );
+
+    // inputs.test.tsx:621
+    testWidgets(
+      'shows a value the agent writes, and clears both fields with the clear '
+      'button',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          [
+            _when({
+              'label': 'Pickup',
+              'enableDate': true,
+              'enableTime': true,
+              'clearable': true,
+            }),
+          ],
+          data: {'when': '2026-10-23T09:00'},
+        );
+        List<String> values() => [dateTimeValue('Date'), dateTimeValue('Time')];
+        expect(values(), ['10/23/2026', '9:00 AM']);
+        await view.update([agentWrite('/when', '2026-11-02T17:15')]);
+        expect(values(), ['11/02/2026', '5:15 PM']);
+        await tester.tap(find.text('×'));
+        await tester.pump();
+        expect(view.dataAt('/when'), '');
+        expect(values(), ['', '']);
+      },
+    );
+
+    // inputs.test.tsx:646
+    testWidgets('applies a time bound only on the day of that bound', (
+      tester,
+    ) async {
+      await renderStandard(
+        tester,
+        [
+          {
+            'id': 'root',
+            'component': 'Form',
+            'children': ['when'],
+          },
+          _when({
+            'label': 'Pickup',
+            'enableDate': true,
+            'enableTime': true,
+            'min': '2026-10-23T09:00',
+            'max': '2026-10-30T17:00',
+          }, id: 'when'),
+        ],
+        data: {'when': '2026-10-23T10:00'},
+      );
+      // date.min and date.max.
+      await openDateTimeField(tester, 'Date');
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate, DateTime(2026, 10, 23));
+      expect(picker.lastDate, DateTime(2026, 10, 30));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      // time.min is "09:00" and time.max "" on the first day.
+      expect(checkValidity(tester), isTrue);
+      await chooseTime(tester, 'Time', '8', '30', 'AM');
+      expect(validationMessages(tester), [
+        null,
+        'Value must be 9:00 AM or later.',
+      ]);
+      await chooseTime(tester, 'Time', '6', '00', 'PM');
+      expect(checkValidity(tester), isTrue);
+      // On the last day "" and "17:00".
+      await chooseDate(tester, 'Date', '10/30/2026');
+      expect(validationMessages(tester), [
+        null,
+        'Value must be 5:00 PM or earlier.',
+      ]);
+      await chooseTime(tester, 'Time', '8', '30', 'AM');
+      expect(checkValidity(tester), isTrue);
+    });
+
+    // inputs.test.tsx:670
+    testWidgets('offers the times as a list with timeStep, named in words', (
+      tester,
+    ) async {
+      final view = await renderStandard(
+        tester,
+        [
+          {
+            'id': 'root',
+            'component': 'DateTimeInput',
+            'label': 'Call time',
+            'enableTime': true,
+            'timeStep': 30,
+            'min': '09:00',
+            'max': '10:00',
+            'value': {'@path': '/at'},
+          },
+        ],
+        data: {'at': ''},
+      );
+      await tester.tap(_select('Call time'));
+      await tester.pumpAndSettle();
+      expect(_menuOptions(tester), [
+        // The option of no value.
+        'Time',
+        for (final time in ['09:00', '09:30', '10:00'])
+          _inWords('', time, DateTimeMode.time),
+      ]);
+      await _pick(tester, _inWords('', '09:30', DateTimeMode.time));
+      expect(view.dataAt('/at'), '09:30');
+    });
+
+    // inputs.test.tsx:701 (translated: every day in place of one time zone)
+    test('formats the value as written, not shifted by a daylight-saving gap '
+        'of the viewer', () {
+      // 02:30 on 29 March 2026 does not exist in Vienna.
+      final text = describeDateTime((
+        date: '2026-03-29',
+        time: '02:30',
+      ), DateTimeMode.datetime);
+      expect(text, contains('2:30'));
+      expect(text, isNot(contains('3:30')));
+      for (var day = 0; day < 365; day++) {
+        final date = DateTime.utc(
+          2026,
+          1,
+          1 + day,
+        ).toIso8601String().substring(0, 10);
+        expect(
+          describeDateTime((date: date, time: '02:30'), DateTimeMode.datetime),
+          endsWith(', 2:30 AM'),
+          reason: date,
+        );
+      }
+    });
+
+    // inputs.test.tsx:718
+    test('lists a range over midnight from its start', () {
+      expect(timeInRange('23:00', '22:00', '02:00'), isTrue);
+      expect(timeInRange('01:00', '22:00', '02:00'), isTrue);
+      expect(timeInRange('12:00', '22:00', '02:00'), isFalse);
+      expect(timeSlots(60, '22:00', '02:00'), [
+        '22:00',
+        '23:00',
+        '00:00',
+        '01:00',
+        '02:00',
+      ]);
+    });
+
+    // inputs.test.tsx:731
+    testWidgets(
+      'marks a listed time that the date moved out of range as invalid, so a '
+      'form does not submit it',
+      (tester) async {
+        await renderStandard(
+          tester,
+          [
+            {
+              'id': 'root',
+              'component': 'Form',
+              'label': 'Booking',
+              'children': ['when'],
+            },
+            _when({
+              'label': 'Call',
+              'enableDate': true,
+              'enableTime': true,
+              'timeStep': 30,
+              'min': '2026-11-02T09:00',
+            }, id: 'when'),
+          ],
+          data: {'when': '2026-11-03T08:30'},
+        );
+        // The day after the bound: 08:30 is fine.
+        expect(checkValidity(tester), isTrue);
+        await chooseDate(tester, 'Date', '11/02/2026');
+        // The list names its value in words.
+        expect(dateTimeValue('Time'), '8:30 AM');
+        expect(
+          singleNode(dateTimeField('Time')).validationResult,
+          SemanticsValidationResult.invalid,
+        );
+        expect(checkValidity(tester), isFalse);
+        expect(
+          _single(alerts()).label,
+          'Pick a time from ${_inWords('', '09:00', DateTimeMode.time)} to '
+          'the end of the day',
+        );
+        await tester.tap(find.byType(MenuAnchor));
+        await tester.pumpAndSettle();
+        await _pick(tester, '9:30 AM');
+        expect(checkValidity(tester), isTrue);
+        expect(alerts(), findsNothing);
+      },
+    );
+
+    // inputs.test.tsx:771
+    test('steps the slots from the range start, and compares bounds with '
+        'their seconds', () {
+      expect(timeSlots(30, '09:15', '10:15'), ['09:15', '09:45', '10:15']);
+      expect(timeSlots(30, '09:15', '09:20'), ['09:15']);
+      expect(timeSlots(90, '23:00', '02:00'), ['23:00', '00:30', '02:00']);
+      expect(timeInRange('10:00:30', null, '10:00'), isFalse);
+      expect(timeInRange('10:00', null, '10:00:30'), isTrue);
+    });
+
+    // inputs.test.tsx:787
+    test(
+      'gives an impossible date no summary rather than a rolled-over one',
+      () {
+        expect(
+          describeDateTime((date: '2026-02-30', time: ''), DateTimeMode.date),
+          isNull,
+        );
+        expect(
+          describeDateTime((date: '', time: '25:00'), DateTimeMode.time),
+          isNull,
+        );
+      },
+    );
+
+    // inputs.test.tsx:796
+    testWidgets(
+      'does not let a form submit half a date and time, and allows both '
+      'empty',
+      (tester) async {
+        await renderStandard(
+          tester,
+          [
+            {
+              'id': 'root',
+              'component': 'Form',
+              'label': 'Booking',
+              'children': ['when'],
+            },
+            _when({
+              'label': 'Pickup',
+              'enableDate': true,
+              'enableTime': true,
+            }, id: 'when'),
+          ],
+          data: {'when': ''},
+        );
+        expect(checkValidity(tester), isTrue);
+        await chooseDate(tester, 'Date', '10/23/2026');
+        expect(checkValidity(tester), isFalse);
+        expect(validationMessages(tester), [null, 'Pick a time too']);
+        await chooseTime(tester, 'Time', '2', '30', 'PM');
+        expect(checkValidity(tester), isTrue);
+      },
+    );
+
+    // inputs.test.tsx:823
+    testWidgets(
+      'keeps a half-filled date and time when the agent writes the value '
+      'afterwards',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          [
+            _when({'label': 'Pickup', 'enableDate': true, 'enableTime': true}),
+          ],
+          data: {'when': ''},
+        );
+        await chooseDate(tester, 'Date', '10/23/2026');
+        await view.update([agentWrite('/when', '2026-12-01T08:00')]);
+        expect(dateTimeValue('Date'), '10/23/2026');
+        expect(view.dataAt('/when'), '');
+      },
+    );
+
+    // inputs.test.tsx:844
+    testWidgets('keeps a single time field named by its label', (tester) async {
+      await renderStandard(
+        tester,
+        [
+          {
+            'id': 'root',
+            'component': 'DateTimeInput',
+            'label': 'Alarm',
+            'enableTime': true,
+            'value': {'@path': '/alarm'},
+          },
+        ],
+        data: {'alarm': '07:45'},
+      );
+      expect(dateTimeValue('Alarm'), '7:45 AM');
+      // No group: the field is the one node of that name.
+      expect(find.semantics.byLabel('Alarm'), findsOne);
+      expect(
+        find.semantics.byValue(_inWords('', '07:45', DateTimeMode.time)),
+        findsOne,
+      );
+      // The value in words, under the field, which reads the same in en_US.
+      expect(
+        find.text(_inWords('', '07:45', DateTimeMode.time)),
+        findsNWidgets(2),
+      );
+      // `type` "time": it opens the time picker.
+      await openDateTimeField(tester, 'Alarm');
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+    });
   });
 
   group('beyond inputs.test.tsx (ours)', () {

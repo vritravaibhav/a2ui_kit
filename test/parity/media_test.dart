@@ -1,10 +1,9 @@
-// Parity tests of CopilotKit's standard Image and Icon, ported from
+// Parity tests of CopilotKit's standard media components, ported from
 // packages/react-core/src/v2/generative-ui/standard/__tests__/
 // media.test.tsx (MIT, (c) Atai Barkai). Each test names its upstream
 // line.
 //
-// Parity for: Image, Icon, Label, Column, Svg
-// Signals for: Svg
+// Parity for: Image, Icon, Label, Column, Svg, Favicon, Video, HtmlView
 //
 // Upstream renders the media nodes in a Column, then its test-only `Label`
 // leaf ("end"); here that leaf is the standard Label, which shows its
@@ -48,22 +47,35 @@
 //   painted, of the drawing's text "hi").
 // - :262 `toBeInstanceOf(SVGSVGElement)` (in :252), a DOM class: the image
 //   node is the drawing's.
-//
-// Later phase (no Dart yet):
-// - :210 "renders a Favicon from the host of the URL": Favicon.
-// - :264, :290, :304 and :354 (YouTube embeds, page links, the native
-//   player and its captions, a file that does not load): Video.
-// - :375 "renders HtmlView in a fully sandboxed iframe": HtmlView.
+// - :280-:287 and :382-:386 (in :264 and :375) `getAttribute` on the
+//   `<iframe>`: the frame's attributes as the kit writes them
+//   (`EmbedFrameSpec.attributes`, which embed_frame_web.dart sets one by one
+//   on the element). The tests run as a page of the web does
+//   (`debugKitIsWebOverride`); off the web there is no frame (documented
+//   difference, README).
+// - :301 and :302 (in :290) the tag `A` and `rel`: a link node for screen
+//   readers, opened with `noopener,noreferrer` as every link is
+//   (`openedInNewTab`).
+// - :340 and :341 (in :304) `crossorigin` on the `<video>`: the kit reads a
+//   caption file itself (fetch_text_web.dart, in the CORS mode) and never
+//   through a `<track>`, so its player needs none.
+// - :342-:350 (in :304) the `<track>` elements: the player's caption tracks,
+//   and which one shows first (`default`).
 
 import 'package:a2ui_kit/a2ui_kit.dart';
+import 'package:a2ui_kit/src/components/standard/media/media_controls.dart';
 import 'package:a2ui_kit/src/document/catalog_document.g.dart';
 import 'package:a2ui_kit/src/foundation/layout/replaced_box.dart';
+import 'package:a2ui_kit/src/foundation/media/embed_frame.dart';
+import 'package:a2ui_kit/src/foundation/media/kit_media.dart';
+import 'package:a2ui_kit/src/foundation/platform.dart';
 import 'package:a2ui_kit/src/foundation/svg/svg_drawing.dart';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsFlag;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fake_video_player.dart';
 import '../helpers/paint_calls.dart';
 import '../helpers/parity.dart';
 
@@ -112,6 +124,34 @@ Future<void> _loaded(WidgetTester tester, List<String> urls) async {
     );
   }
   addTearDown(PaintingBinding.instance.imageCache.clear);
+}
+
+/// The `<iframe>`s: upstream's `querySelectorAll("iframe")`.
+final Finder _frames = find.byType(EmbedFrame);
+
+/// The attributes of the one `<iframe>`.
+Map<String, String> _frame(WidgetTester tester) =>
+    tester.widget<EmbedFrame>(_frames).spec.attributes;
+
+/// The `<video>`s: upstream's `querySelectorAll("video")`.
+final Finder _videos = find.byType(KitMediaControls);
+
+/// The button or the link a screen reader reads as [name]: upstream's
+/// `findByRole(role, { name })`.
+SemanticsFinder _named(String name, {bool isLink = false}) =>
+    find.semantics.byPredicate(
+      (node) =>
+          node.label == name &&
+          (isLink
+              ? node.flagsCollection.isLink
+              : node.flagsCollection.isButton),
+      describeMatch: (_) => 'a ${isLink ? 'link' : 'button'} named "$name"',
+    );
+
+/// The kit runs as it does in a browser for the rest of the test.
+void _onTheWeb() {
+  debugKitIsWebOverride = true;
+  addTearDown(() => debugKitIsWebOverride = null);
 }
 
 /// A load of [url] that ends only when the test fails it.
@@ -519,6 +559,231 @@ void main() {
         [lucideIcon('check', release: LucideRelease.reactCore)],
       );
     });
+
+    // media.test.tsx:210
+    testWidgets('renders a Favicon from the host of the URL', (tester) async {
+      await _renderInColumn(tester, [
+        {
+          'id': 'f',
+          'component': 'Favicon',
+          'url': 'https://copilotkit.ai/docs',
+          'alt': 'ck',
+        },
+        {'id': 'g', 'component': 'Favicon', 'url': 'example.com'},
+      ]);
+      expect(
+        _srcOf(tester, 'ck'),
+        'https://www.google.com/s2/favicons?domain=copilotkit.ai&sz=64',
+      );
+      expect(
+        _srcOf(tester, 'example.com'),
+        'https://www.google.com/s2/favicons?domain=example.com&sz=64',
+      );
+    });
+
+    // media.test.tsx:264
+    testWidgets(
+      'embeds a YouTube link in privacy-enhanced mode once the user presses '
+      'play',
+      (tester) async {
+        _onTheWeb();
+        await _loaded(tester, ['https://example.com/poster.png']);
+        await _renderInColumn(tester, [
+          {
+            'id': 'y',
+            'component': 'Video',
+            'url': 'https://youtu.be/dQw4w9WgXcQ',
+            'posterUrl': 'https://example.com/poster.png',
+            'accessibility': {'description': 'The launch keynote'},
+          },
+        ]);
+        final play = _named('Play video');
+        expect(play, findsOne);
+        expect(play.evaluate().single.hint, 'The launch keynote');
+        // The poster given by the model, not the YouTube thumbnail.
+        expect(
+          [
+            for (final image in tester.widgetList<Image>(find.byType(Image)))
+              switch (image.image) {
+                // Decoded at the size it shows.
+                ResizeImage(imageProvider: NetworkImage(:final url)) => url,
+                NetworkImage(:final url) => url,
+                _ => null,
+              },
+          ],
+          ['https://example.com/poster.png'],
+        );
+        expect(_frames, findsNothing);
+        tester.semantics.tap(play);
+        await tester.pump();
+        final frame = _frame(tester);
+        expect(frame['title'], 'YouTube video');
+        expect(frame['aria-description'], 'The launch keynote');
+        expect(
+          frame['src'],
+          'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1',
+        );
+        expect(
+          frame['sandbox'],
+          'allow-scripts allow-same-origin allow-presentation',
+        );
+      },
+    );
+
+    // media.test.tsx:290
+    testWidgets(
+      'never embeds a YouTube URL whose id is not a plain id: a page the '
+      'player cannot play shows as a link',
+      (tester) async {
+        _onTheWeb();
+        final player = fakeVideoPlayer();
+        final launcher = fakeUrlLauncher();
+        const url = 'https://www.youtube.com/watch?v=../../evil';
+        await _renderInColumn(tester, [
+          {'id': 'y', 'component': 'Video', 'url': url},
+        ]);
+        expect(find.text('end'), findsOneWidget);
+        expect(_frames, findsNothing);
+        expect(_videos, findsNothing);
+        expect(player.urls, isEmpty);
+        // [data-a2ui-video-link]: a link, opened as `_blank` with
+        // `noopener noreferrer`.
+        final link = find.semantics.byPredicate(
+          (node) => node.flagsCollection.isLink,
+        );
+        expect(link, findsOne);
+        tester.semantics.tap(link);
+        await tester.pump();
+        expect(launcher.opened, [openedInNewTab(url)]);
+      },
+    );
+
+    // media.test.tsx:304
+    testWidgets(
+      'shows a link card for a page on another video site, and the native '
+      'player with captions for a file',
+      (tester) async {
+        final player = fakeVideoPlayer();
+        final launcher = fakeUrlLauncher();
+        await _renderInColumn(tester, [
+          {
+            'id': 'v',
+            'component': 'Video',
+            'url': 'https://vimeo.com/123456',
+            'title': 'Launch keynote',
+          },
+          {
+            'id': 'f',
+            'component': 'Video',
+            'url': 'https://cdn.example.com/clip.webm',
+            'captions': [
+              {
+                'url': 'https://cdn.example.com/en.vtt',
+                'language': 'en',
+                'label': 'English',
+              },
+              {
+                'url': 'https://cdn.example.com/de.vtt',
+                'language': 'de',
+                'kind': 'captions',
+              },
+            ],
+          },
+          {
+            'id': 's',
+            'component': 'Video',
+            'url': 'https://streams.example.com/live',
+          },
+        ]);
+        expect(find.text('end'), findsOneWidget);
+        final link = _named('Open Launch keynote on vimeo.com', isLink: true);
+        expect(link, findsOne);
+        // `href` and `target="_blank"`.
+        tester.semantics.tap(link);
+        await tester.pump();
+        expect(launcher.opened, [openedInNewTab('https://vimeo.com/123456')]);
+        expect(find.textContaining('Launch keynote'), findsOneWidget);
+        expect(find.textContaining('vimeo.com'), findsOneWidget);
+        // A file by extension, and a URL that is not a video page, both play.
+        expect(_videos, findsNWidgets(2));
+        expect(player.urls, [
+          'https://cdn.example.com/clip.webm',
+          'https://streams.example.com/live',
+        ]);
+        final media = [
+          for (final controls in tester.widgetList<KitMediaControls>(_videos))
+            controls.media,
+        ];
+        expect(media[0].captions, const [
+          KitCaptionTrack(
+            url: 'https://cdn.example.com/en.vtt',
+            language: 'en',
+            label: 'English',
+          ),
+          KitCaptionTrack(
+            url: 'https://cdn.example.com/de.vtt',
+            language: 'de',
+            kind: 'captions',
+          ),
+        ]);
+        // `kind` is `subtitles` where the model gives none.
+        expect(media[0].captions[0].kind, 'subtitles');
+        // `default`: the first track, and only that one.
+        expect(media[0].track, 0);
+        expect(media[1].captions, isEmpty);
+      },
+    );
+
+    // media.test.tsx:354
+    testWidgets(
+      'replaces a native player with the link when the file does not load',
+      (tester) async {
+        final player = fakeVideoPlayer();
+        final launcher = fakeUrlLauncher();
+        const url = 'https://cdn.example.com/missing.mp4';
+        await _renderInColumn(tester, [
+          {'id': 'f', 'component': 'Video', 'url': url},
+        ]);
+        expect(_videos, findsOneWidget);
+        // fireEvent.error(video)
+        player.fail(0);
+        await tester.pump();
+        await tester.pump();
+        final link = _named('Open video on cdn.example.com', isLink: true);
+        expect(link, findsOne);
+        tester.semantics.tap(link);
+        await tester.pump();
+        expect(launcher.opened, [openedInNewTab(url)]);
+        expect(_videos, findsNothing);
+      },
+    );
+
+    // media.test.tsx:375
+    testWidgets(
+      'renders HtmlView in a fully sandboxed iframe that runs no script',
+      (tester) async {
+        _onTheWeb();
+        await _renderInColumn(tester, [
+          {
+            'id': 'h',
+            'component': 'HtmlView',
+            'html': '<b>hi</b><script>window.__htmlViewRan=1</script>',
+            'height': 100,
+          },
+        ]);
+        final frame = _frame(tester);
+        expect(frame['title'], 'HTML content');
+        expect(frame['sandbox'], '');
+        expect(
+          frame['srcdoc'],
+          '<b>hi</b><script>window.__htmlViewRan=1</script>',
+        );
+        expect(tester.getSize(find.byType(ReplacedBox)).height, 100);
+        // `"__htmlViewRan" in window` is false: `sandbox=""` allows no
+        // script.
+        expect(frame['sandbox'], isNot(contains('allow-scripts')));
+      },
+    );
   });
 
   group('beyond media.test.tsx (ours)', () {

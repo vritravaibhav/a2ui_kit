@@ -18,6 +18,7 @@ import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/foundation/interaction/browser_scroll.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// A scroll container's box that takes the keyboard focus as a browser's
@@ -129,8 +130,25 @@ class _FocusableScrollBoxState extends State<FocusableScrollBox> {
         !_node.hasPrimaryFocus && !(scrolls && !holdsFocusable);
   }
 
-  KeyEventResult _key(FocusNode node, KeyEvent event) =>
-      browserKeyDefault(node.context!, event, own: _scrollables);
+  /// The key's default, unless it is the focused element's inside the box:
+  /// Enter and Space on a control or in a field, and every key in a field,
+  /// which moves its caret.
+  KeyEventResult _key(FocusNode node, KeyEvent event) {
+    if (!node.hasPrimaryFocus) {
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (_activationKeys.contains(event.logicalKey) ||
+          focused?.findAncestorWidgetOfExactType<EditableText>() != null) {
+        return KeyEventResult.ignored;
+      }
+    }
+    return browserKeyDefault(node.context!, event, own: _scrollables);
+  }
+
+  static final Set<LogicalKeyboardKey> _activationKeys = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  };
 
   @override
   Widget build(BuildContext context) {

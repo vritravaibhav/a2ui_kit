@@ -1,12 +1,22 @@
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_kit/src/components/playground/charts/area_chart.dart';
 import 'package:a2ui_kit/src/components/playground/charts/bar_chart.dart';
+import 'package:a2ui_kit/src/components/playground/charts/candlestick_chart.dart';
+import 'package:a2ui_kit/src/components/playground/charts/gauge.dart';
+import 'package:a2ui_kit/src/components/playground/charts/heatmap.dart';
 import 'package:a2ui_kit/src/components/playground/charts/line_chart.dart';
 import 'package:a2ui_kit/src/components/playground/charts/pie_chart.dart';
+import 'package:a2ui_kit/src/components/playground/charts/radar_chart.dart';
+import 'package:a2ui_kit/src/components/playground/charts/sankey_chart.dart';
 import 'package:a2ui_kit/src/components/playground/charts/scatter_chart.dart';
 import 'package:a2ui_kit/src/components/playground/charts/sparkline.dart';
+import 'package:a2ui_kit/src/components/playground/charts/treemap.dart';
+import 'package:a2ui_kit/src/components/playground/content/code_block.dart';
 import 'package:a2ui_kit/src/components/playground/content/heading.dart';
+import 'package:a2ui_kit/src/components/playground/content/image_gallery.dart';
+import 'package:a2ui_kit/src/components/playground/content/kbd.dart';
 import 'package:a2ui_kit/src/components/playground/content/quote.dart';
+import 'package:a2ui_kit/src/components/playground/content/video_embed.dart';
 import 'package:a2ui_kit/src/components/playground/data_display/agenda.dart';
 import 'package:a2ui_kit/src/components/playground/data_display/avatar.dart';
 import 'package:a2ui_kit/src/components/playground/data_display/comparison_table.dart';
@@ -25,6 +35,14 @@ import 'package:a2ui_kit/src/components/playground/domain/recipe_card.dart';
 import 'package:a2ui_kit/src/components/playground/domain/stock_ticker.dart';
 import 'package:a2ui_kit/src/components/playground/domain/weather_card.dart';
 import 'package:a2ui_kit/src/components/playground/feedback/alert_callout.dart';
+import 'package:a2ui_kit/src/components/playground/feedback/empty_state.dart';
+import 'package:a2ui_kit/src/components/playground/feedback/skeleton.dart';
+import 'package:a2ui_kit/src/components/playground/inputs/button_group.dart';
+import 'package:a2ui_kit/src/components/playground/inputs/chip_select.dart';
+import 'package:a2ui_kit/src/components/playground/inputs/combobox.dart';
+import 'package:a2ui_kit/src/components/playground/inputs/date_picker.dart';
+import 'package:a2ui_kit/src/components/playground/inputs/switch.dart';
+import 'package:a2ui_kit/src/components/playground/layout/accordion.dart';
 import 'package:a2ui_kit/src/components/playground/layout/section.dart';
 import 'package:a2ui_kit/src/components/playground/maps/location_card.dart';
 import 'package:a2ui_kit/src/components/playground/maps/map_view.dart';
@@ -33,24 +51,42 @@ import 'package:a2ui_kit/src/components/playground/maps/route_map.dart';
 import 'package:a2ui_kit/src/components/standard/composites/citation.dart';
 import 'package:a2ui_kit/src/components/standard/composites/entity_card.dart';
 import 'package:a2ui_kit/src/components/standard/composites/follow_up.dart';
+import 'package:a2ui_kit/src/components/standard/composites/image_grid.dart';
 import 'package:a2ui_kit/src/components/standard/composites/link_card.dart';
 import 'package:a2ui_kit/src/components/standard/data/chart.dart';
 import 'package:a2ui_kit/src/components/standard/data/list.dart';
+import 'package:a2ui_kit/src/components/standard/data/map.dart';
 import 'package:a2ui_kit/src/components/standard/data/table.dart';
+import 'package:a2ui_kit/src/components/standard/feedback/flashcard_flip.dart';
+import 'package:a2ui_kit/src/components/standard/feedback/modal.dart';
+import 'package:a2ui_kit/src/components/standard/feedback/popover.dart';
 import 'package:a2ui_kit/src/components/standard/feedback/pulse_indicator.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/button.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/choice_picker.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/choices.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/date_time_input.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/form.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/pressable.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/radio.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/segmented_control.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/select.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/slider.dart';
+import 'package:a2ui_kit/src/components/standard/inputs/text_area.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/text_field.dart';
 import 'package:a2ui_kit/src/components/standard/layout/carousel.dart';
+import 'package:a2ui_kit/src/components/standard/layout/carousel_media_item.dart';
 import 'package:a2ui_kit/src/components/standard/layout/containers.dart';
 import 'package:a2ui_kit/src/components/standard/layout/flow.dart';
 import 'package:a2ui_kit/src/components/standard/layout/grid.dart';
 import 'package:a2ui_kit/src/components/standard/layout/spacer_divider.dart';
+import 'package:a2ui_kit/src/components/standard/layout/tabs.dart';
+import 'package:a2ui_kit/src/components/standard/media/audio_player.dart';
+import 'package:a2ui_kit/src/components/standard/media/favicon.dart';
+import 'package:a2ui_kit/src/components/standard/media/html_view.dart';
 import 'package:a2ui_kit/src/components/standard/media/icon.dart';
 import 'package:a2ui_kit/src/components/standard/media/image.dart';
 import 'package:a2ui_kit/src/components/standard/media/svg.dart';
+import 'package:a2ui_kit/src/components/standard/media/video.dart';
 import 'package:a2ui_kit/src/components/standard/text/blockquote.dart';
 import 'package:a2ui_kit/src/components/standard/text/bold.dart';
 import 'package:a2ui_kit/src/components/standard/text/code.dart';
@@ -58,8 +94,10 @@ import 'package:a2ui_kit/src/components/standard/text/italic.dart';
 import 'package:a2ui_kit/src/components/standard/text/link.dart';
 import 'package:a2ui_kit/src/components/standard/text/markdown.dart';
 import 'package:a2ui_kit/src/components/standard/text/math.dart';
+import 'package:a2ui_kit/src/components/standard/text/shimmer_text.dart';
 import 'package:a2ui_kit/src/components/standard/text/strikethrough.dart';
 import 'package:a2ui_kit/src/components/standard/text/text_components.dart';
+import 'package:a2ui_kit/src/components/standard/text/tooltip.dart';
 import 'package:a2ui_kit/src/components/standard/text/underline.dart';
 import 'package:a2ui_kit/src/foundation/node_watch.dart';
 import 'package:flutter/widgets.dart';
@@ -79,6 +117,8 @@ const Map<String, ComponentWidgetBuilder> kitBuilders = {
   'Divider': buildDivider,
   'Carousel': buildCarousel,
   'CarouselItem': buildCarouselItem,
+  'CarouselMediaItem': buildCarouselMediaItem,
+  'Tabs': buildTabs,
   // Standard: text.
   'Title': buildTitle,
   'Text': buildText,
@@ -93,14 +133,23 @@ const Map<String, ComponentWidgetBuilder> kitBuilders = {
   'Code': buildCode,
   'Markdown': buildMarkdown,
   'Math': buildMath,
+  'ShimmerText': buildShimmerText,
   'Link': buildLink,
+  'Tooltip': buildTooltip,
   // Standard: inputs.
   'Button': buildButton,
+  'Pressable': buildPressable,
   'Form': buildForm,
   'TextField': buildTextField,
+  'TextArea': buildTextArea,
   'Select': buildSelect,
   'CheckBox': buildCheckBox,
+  'Radio': buildRadio,
   'RadioGroup': buildRadioGroup,
+  'Slider': buildSlider,
+  'SegmentedControl': buildSegmentedControl,
+  'ChoicePicker': buildChoicePicker,
+  'DateTimeInput': buildDateTimeInput,
   // Standard: data and media.
   'Table': buildTable,
   'TableSection': buildTableSection,
@@ -109,19 +158,33 @@ const Map<String, ComponentWidgetBuilder> kitBuilders = {
   'List': buildList,
   'ListItem': buildListItem,
   'Chart': buildChart,
+  'Map': buildMap,
   'Image': buildImage,
   'Icon': buildIcon,
+  'Favicon': buildFavicon,
   'Svg': buildSvg,
+  'Video': buildVideo,
+  'AudioPlayer': buildAudioPlayer,
+  'HtmlView': buildHtmlView,
   // Standard: composites and feedback.
   'FollowUp': buildFollowUp,
   'LinkCard': buildLinkCard,
   'Citation': buildCitation,
   'EntityCard': buildEntityCard,
+  'ImageGrid': buildImageGrid,
   'PulseIndicator': buildPulseIndicator,
+  'FlashcardFlip': buildFlashcardFlip,
+  'Popover': buildPopover,
+  'PopoverTrigger': buildPopoverTrigger,
+  'PopoverContent': buildPopoverContent,
+  'Modal': buildModal,
   // Playground.
   'Section': buildSection,
+  'Accordion': buildAccordion,
   'Heading': buildHeading,
   'Quote': buildQuote,
+  'ImageGallery': buildImageGallery,
+  'VideoEmbed': buildVideoEmbed,
   'Stat': buildStat,
   'StatGroup': buildStatGroup,
   'Avatar': buildAvatar,
@@ -155,12 +218,29 @@ const Map<String, ComponentWidgetBuilder> kitBuilders = {
   'BarChart': buildBarChart,
   'PieChart': buildPieChart,
   'ScatterChart': buildScatterChart,
+  'Heatmap': buildHeatmap,
   'Sparkline': buildSparkline,
+  // Playground: inputs.
+  'Combobox': buildCombobox,
+  'Switch': buildSwitch,
+  'DatePicker': buildDatePicker,
+  'ButtonGroup': buildButtonGroup,
+  'ChipSelect': buildChipSelect,
+  // Playground: code, keys, loading and empty states.
+  'CodeBlock': buildCodeBlock,
+  'Kbd': buildKbd,
+  'Skeleton': buildSkeleton,
+  'EmptyState': buildEmptyState,
+  'RadarChart': buildRadarChart,
+  'CandlestickChart': buildCandlestickChart,
+  'Treemap': buildTreemap,
+  'SankeyChart': buildSankeyChart,
+  'Gauge': buildGauge,
 };
 
-/// The builder of a component this version does not render yet: it draws
-/// nothing, like a pending node, so the rest of the surface still lays
-/// out.
+/// The builder of a component of the catalog document that [kitBuilders]
+/// has no builder for (none today; a newer export may add one): it draws
+/// nothing, like a pending node, so the rest of the surface still lays out.
 Widget buildNotYetPorted(
   BuildContext context,
   KitNode node,

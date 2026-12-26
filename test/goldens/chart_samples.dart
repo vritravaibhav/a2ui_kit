@@ -2,6 +2,8 @@
 // standard Chart preview in samples/standard.ts, MIT, (c) Atai Barkai),
 // converted to JSON by hand.
 
+import 'dart:math' as math;
+
 const List<String> _months = [
   'Jan',
   'Feb',
@@ -26,6 +28,78 @@ List<Map<String, Object?>> _series(
   for (var i = 0; i < values.length; i++)
     {'x': xs[i], 'y': values[i], 'series': name},
 ];
+
+/// charts.ts's `heat`: a value per day and 3-hour window.
+List<Map<String, Object?>> _heat() => [
+  for (final (d, day) in const [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ].indexed)
+    for (final (h, hour) in const [
+      '00',
+      '03',
+      '06',
+      '09',
+      '12',
+      '15',
+      '18',
+      '21',
+    ].indexed)
+      {
+        'x': hour,
+        'y': day,
+        'value':
+            (40 +
+                    860 *
+                        (d < 5 ? 1 : .35) *
+                        math.exp(-math.pow(h - 4.2, 2) / 4.5) +
+                    (d * 7 + h * 13) % 9 * 12)
+                .round(),
+      },
+];
+
+/// A profile over charts.ts's six benchmarks.
+List<Map<String, Object?>> _profile(String series, List<num> values) => [
+  for (final (i, axis) in const [
+    'Reasoning',
+    'Coding',
+    'Math',
+    'Tool use',
+    'Long context',
+    'Latency',
+  ].indexed)
+    {'axis': axis, 'value': values[i], 'series': series},
+];
+
+/// charts.ts's `walk`: a price walk from [seed], a day a candle from 1
+/// September 2026.
+List<Map<String, Object?>> _walk(int seed, int days, double start, double vol) {
+  var s = seed;
+  double rnd() => (s = s * 16807 % 2147483647) / 2147483647 - .5;
+  double cents(double value) => double.parse(value.toStringAsFixed(2));
+  final out = <Map<String, Object?>>[];
+  var price = start;
+  for (var i = 0; i < days; i++) {
+    final open = price;
+    final close = cents(open + rnd() * vol * 2 + vol * .08);
+    final high = cents(math.max(open, close) + rnd().abs() * vol);
+    final low = cents(math.min(open, close) - rnd().abs() * vol);
+    out.add({
+      'date': 'Sep ${i + 1}',
+      'open': cents(open),
+      'high': high,
+      'low': low,
+      'close': close,
+    });
+    price = close;
+  }
+  return out;
+}
 
 /// The surface of one [component].
 List<Map<String, Object?>> _root(Map<String, Object?> component) => [
@@ -192,4 +266,80 @@ final Map<String, List<Map<String, Object?>>> chartSamples = {
       ],
     },
   ],
+  'heatmap': _root({
+    'component': 'Heatmap',
+    'title': 'API requests by hour',
+    'subtitle': 'Average per 3h window, last 4 weeks (UTC)',
+    'format': 'compact',
+    'data': _heat(),
+  }),
+  'radar_chart': _root({
+    'component': 'RadarChart',
+    'title': 'Model eval profile',
+    'subtitle': 'Score out of 100 per benchmark',
+    'max': 100,
+    'data': [
+      ..._profile('Model A', [92, 88, 85, 90, 78, 64]),
+      ..._profile('Model B', [81, 79, 72, 84, 91, 88]),
+    ],
+  }),
+  'candlestick_chart': _root({
+    'component': 'CandlestickChart',
+    'title': 'Halvorsen Robotics (HLVR)',
+    'subtitle': 'Daily OHLC, September 2026',
+    'format': 'currency',
+    'data': _walk(42, 30, 182.4, 3.2),
+  }),
+  'treemap': _root({
+    'component': 'Treemap',
+    'title': 'Cloud spend by service',
+    'subtitle': 'Last 30 days, USD',
+    'format': 'currency',
+    'height': 200,
+    'data': [
+      for (final (name, value, group) in const [
+        ('VMs', 48200, 'Compute'),
+        ('Functions', 12800, 'Compute'),
+        ('Containers', 9600, 'Compute'),
+        ('Objects', 21400, 'Storage'),
+        ('Disks', 11200, 'Storage'),
+        ('Archive', 2600, 'Storage'),
+        ('SQL', 26800, 'Database'),
+        ('Key-value', 9900, 'Database'),
+        ('Cache', 5400, 'Database'),
+        ('CDN', 8700, 'Network'),
+        ('Egress', 6100, 'Network'),
+        ('Inference', 17300, 'AI'),
+        ('Training', 7900, 'AI'),
+      ])
+        {'name': name, 'value': value, 'group': group},
+    ],
+  }),
+  'sankey_chart': _root({
+    'component': 'SankeyChart',
+    'title': 'Signup funnel',
+    'subtitle': 'Visitors to paid accounts, last quarter',
+    'format': 'compact',
+    'links': [
+      for (final (source, target, value) in const [
+        ('Organic', 'Visited pricing', 21000),
+        ('Paid ads', 'Visited pricing', 12500),
+        ('Referral', 'Visited pricing', 6500),
+        ('Visited pricing', 'Started trial', 14200),
+        ('Visited pricing', 'Bounced', 25800),
+        ('Started trial', 'Paid', 5100),
+        ('Started trial', 'Churned in trial', 9100),
+      ])
+        {'source': source, 'target': target, 'value': value},
+    ],
+  }),
+  'gauge': _root({
+    'component': 'Gauge',
+    'title': 'GPU cluster utilization',
+    'value': 72,
+    'min': 0,
+    'max': 100,
+    'format': 'percent',
+    'label': 'of 512 GPUs busy',
+  }),
 };

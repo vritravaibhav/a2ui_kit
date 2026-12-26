@@ -1,9 +1,10 @@
-// The playground's component previews (a2ui.open.bot and samples/*.ts),
-// for the components this version draws. A part that only renders inside
-// its parent (GridItem, TableRow, ListItem) uses the preview its page shows.
+// The playground's component previews (a2ui.open.bot and samples/*.ts); the
+// ones marked "Ours" have none there. A part that only renders inside its
+// parent (GridItem, TableRow, ListItem) uses the preview its page shows.
 // The menu lists them by name.
 
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:a2ui_kit/macros.dart' show expandMacroSample;
 
@@ -244,9 +245,63 @@ final List<Map<String, Object?>> _carouselCards = [
   ),
 ];
 
+/// The popover shared by Popover, PopoverTrigger and PopoverContent.
+final List<Map<String, Object?>> _popover = [
+  {
+    'id': 'root',
+    'component': 'Popover',
+    'children': ['trigger', 'content'],
+  },
+  {
+    'id': 'trigger',
+    'component': 'PopoverTrigger',
+    'children': ['trigger_t'],
+  },
+  {
+    'id': 'trigger_t',
+    'component': 'Text',
+    'text': 'What counts as an active seat?',
+    'color': 'primary',
+  },
+  {
+    'id': 'content',
+    'component': 'PopoverContent',
+    'children': ['content_t'],
+  },
+  {
+    'id': 'content_t',
+    'component': 'Text',
+    'text': 'Anyone who signed in during the billing month.',
+  },
+];
+
 /// The sample surfaces of the gallery, listed by name.
 final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
   // Layout.
+  'Accordion': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Accordion',
+      'items': [
+        {
+          'title': 'What is A2UI?',
+          'text':
+              'A declarative protocol for agents to describe UI as JSON '
+              'that a client renders with its own components.',
+        },
+        {
+          'title': 'Fixed vs dynamic schema',
+          'text':
+              'Fixed: the tree is pre-authored and the agent streams data. '
+              'Dynamic: a sub-agent composes the tree per request.',
+        },
+        {
+          'title': 'Does it stream?',
+          'text': 'Yes. Components paint as they arrive over AG-UI.',
+        },
+      ],
+    },
+  ]),
   'Section': GallerySample([
     {
       'id': 'root',
@@ -266,6 +321,72 @@ final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
     {'id': 'b', 'component': 'Stat', 'label': 'PRs merged', 'value': '57'},
   ]),
   // Content.
+  'CodeBlock': GallerySample([
+    {
+      'id': 'root',
+      'component': 'CodeBlock',
+      'filename': 'catalog.ts',
+      'language': 'ts',
+      'code':
+          'export const playgroundUI = createGenerativeUI({\n  id: '
+          'CATALOG_ID,\n  extends: [standardUI],\n  components,\n});',
+    },
+  ]),
+  'ImageGallery': GallerySample([
+    {
+      'id': 'root',
+      'component': 'ImageGallery',
+      'columns': 3,
+      'images': [
+        {
+          'url':
+              'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=800&q=80',
+          'caption': 'Shibuya',
+        },
+        {
+          'url':
+              'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=600&q=80',
+          'caption': 'Shinjuku',
+        },
+        {
+          'url':
+              'https://images.unsplash.com/photo-1542051841857-5f90071e7989?w=600&q=80',
+          'caption': 'Akihabara',
+        },
+        {
+          'url':
+              'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=600&q=80',
+          'caption': 'Kyoto',
+        },
+        {
+          'url':
+              'https://images.unsplash.com/photo-1528360983277-13d401cdc186?w=600&q=80',
+          'caption': 'Golden Gai',
+        },
+        {
+          'url':
+              'https://images.unsplash.com/photo-1536098561742-ca998e48cbcc?w=600&q=80',
+          'caption': 'Tokyo Tower',
+        },
+      ],
+    },
+  ]),
+  'VideoEmbed': GallerySample([
+    {
+      'id': 'root',
+      'component': 'VideoEmbed',
+      'url': 'https://www.youtube.com/watch?v=aircAruvnKk',
+      'title': 'But what is a neural network? 3Blue1Brown',
+    },
+  ]),
+  'Kbd': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Kbd',
+      'keys': ['Cmd', 'K'],
+      'label': 'Open the command palette',
+    },
+  ]),
   'Heading': GallerySample([
     {
       'id': 'root',
@@ -911,6 +1032,112 @@ final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
     },
   ]),
   // Charts.
+  'Heatmap': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Heatmap',
+      'title': 'API requests by hour',
+      'subtitle': 'Average per 3h window, last 4 weeks (UTC)',
+      'format': 'compact',
+      'data': _heat(),
+    },
+  ]),
+  'RadarChart': GallerySample([
+    {
+      'id': 'root',
+      'component': 'RadarChart',
+      'title': 'Model eval profile',
+      'subtitle': 'Score out of 100 per benchmark',
+      'max': 100,
+      'data': [
+        {'axis': 'Reasoning', 'value': 92, 'series': 'Model A'},
+        {'axis': 'Coding', 'value': 88, 'series': 'Model A'},
+        {'axis': 'Math', 'value': 85, 'series': 'Model A'},
+        {'axis': 'Tool use', 'value': 90, 'series': 'Model A'},
+        {'axis': 'Long context', 'value': 78, 'series': 'Model A'},
+        {'axis': 'Latency', 'value': 64, 'series': 'Model A'},
+        {'axis': 'Reasoning', 'value': 81, 'series': 'Model B'},
+        {'axis': 'Coding', 'value': 79, 'series': 'Model B'},
+        {'axis': 'Math', 'value': 72, 'series': 'Model B'},
+        {'axis': 'Tool use', 'value': 84, 'series': 'Model B'},
+        {'axis': 'Long context', 'value': 91, 'series': 'Model B'},
+        {'axis': 'Latency', 'value': 88, 'series': 'Model B'},
+      ],
+    },
+  ]),
+  'CandlestickChart': GallerySample([
+    {
+      'id': 'root',
+      'component': 'CandlestickChart',
+      'title': 'Halvorsen Robotics (HLVR)',
+      'subtitle': 'Daily OHLC, September 2026',
+      'format': 'currency',
+      'data': _walk(42, 30, 182.4, 3.2),
+    },
+  ]),
+  'Treemap': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Treemap',
+      'title': 'Cloud spend by service',
+      'subtitle': 'Last 30 days, USD',
+      'format': 'currency',
+      'height': 200,
+      'data': [
+        {'name': 'VMs', 'value': 48200, 'group': 'Compute'},
+        {'name': 'Functions', 'value': 12800, 'group': 'Compute'},
+        {'name': 'Containers', 'value': 9600, 'group': 'Compute'},
+        {'name': 'Objects', 'value': 21400, 'group': 'Storage'},
+        {'name': 'Disks', 'value': 11200, 'group': 'Storage'},
+        {'name': 'Archive', 'value': 2600, 'group': 'Storage'},
+        {'name': 'SQL', 'value': 26800, 'group': 'Database'},
+        {'name': 'Key-value', 'value': 9900, 'group': 'Database'},
+        {'name': 'Cache', 'value': 5400, 'group': 'Database'},
+        {'name': 'CDN', 'value': 8700, 'group': 'Network'},
+        {'name': 'Egress', 'value': 6100, 'group': 'Network'},
+        {'name': 'Inference', 'value': 17300, 'group': 'AI'},
+        {'name': 'Training', 'value': 7900, 'group': 'AI'},
+      ],
+    },
+  ]),
+  'SankeyChart': GallerySample([
+    {
+      'id': 'root',
+      'component': 'SankeyChart',
+      'title': 'Signup funnel',
+      'subtitle': 'Visitors to paid accounts, last quarter',
+      'format': 'compact',
+      'links': [
+        {'source': 'Organic', 'target': 'Visited pricing', 'value': 21000},
+        {'source': 'Paid ads', 'target': 'Visited pricing', 'value': 12500},
+        {'source': 'Referral', 'target': 'Visited pricing', 'value': 6500},
+        {
+          'source': 'Visited pricing',
+          'target': 'Started trial',
+          'value': 14200,
+        },
+        {'source': 'Visited pricing', 'target': 'Bounced', 'value': 25800},
+        {'source': 'Started trial', 'target': 'Paid', 'value': 5100},
+        {
+          'source': 'Started trial',
+          'target': 'Churned in trial',
+          'value': 9100,
+        },
+      ],
+    },
+  ]),
+  'Gauge': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Gauge',
+      'title': 'GPU cluster utilization',
+      'value': 72,
+      'min': 0,
+      'max': 100,
+      'format': 'percent',
+      'label': 'of 512 GPUs busy',
+    },
+  ]),
   'LineChart': GallerySample([
     {
       'id': 'root',
@@ -1034,6 +1261,22 @@ final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
     },
   ]),
   // Feedback.
+  'Skeleton': GallerySample([
+    {'id': 'root', 'component': 'Skeleton', 'variant': 'card'},
+  ]),
+  'EmptyState': GallerySample([
+    {
+      'id': 'root',
+      'component': 'EmptyState',
+      'title': 'No invoices yet',
+      'description':
+          'Invoices appear here once your first billing cycle closes.',
+      'actionLabel': 'Create invoice',
+      'onAction': {
+        'event': {'name': 'create_invoice'},
+      },
+    },
+  ]),
   'Alert': GallerySample([
     {
       'id': 'root',
@@ -1069,7 +1312,305 @@ final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
     {'id': 'dot', 'component': 'PulseIndicator'},
     {'id': 't', 'component': 'Text', 'text': 'Live: 1,204 visitors now'},
   ]),
+  // Inputs.
+  'Combobox': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'Combobox',
+        'label': 'Timezone',
+        'value': {'@path': '/form/timezone'},
+        'placeholder': 'Search timezones',
+        'options': [
+          {
+            'value': 'America/Los_Angeles',
+            'label': 'Pacific Time, Los Angeles',
+          },
+          {'value': 'America/Denver', 'label': 'Mountain Time, Denver'},
+          {'value': 'America/Chicago', 'label': 'Central Time, Chicago'},
+          {'value': 'America/New_York', 'label': 'Eastern Time, New York'},
+          {'value': 'Europe/London', 'label': 'London'},
+          {'value': 'Europe/Berlin', 'label': 'Berlin'},
+          {'value': 'Asia/Kolkata', 'label': 'India Standard Time, Kolkata'},
+          {'value': 'Asia/Tokyo', 'label': 'Tokyo'},
+          {'value': 'Australia/Sydney', 'label': 'Sydney'},
+        ],
+      },
+    ],
+    data: {
+      'form': {'timezone': 'Asia/Kolkata'},
+    },
+  ),
+  'Switch': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'Switch',
+        'label': 'Auto-approve small refunds',
+        'value': {'@path': '/form/autoRefund'},
+        'description': r'Refunds under $50 skip the review queue.',
+      },
+    ],
+    data: {
+      'form': {'autoRefund': false},
+    },
+  ),
+  'DatePicker': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'DatePicker',
+        'label': 'Launch date',
+        'value': {'@path': '/form/launch'},
+        'placeholder': 'Pick a date',
+      },
+    ],
+    data: {
+      'form': {'launch': '2026-11-12'},
+    },
+  ),
+  'ButtonGroup': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'ButtonGroup',
+        'label': 'Billing period',
+        'value': {'@path': '/form/period'},
+        'options': [
+          {'value': 'monthly', 'label': 'Monthly'},
+          {'value': 'quarterly', 'label': 'Quarterly'},
+          {'value': 'yearly', 'label': 'Yearly'},
+        ],
+      },
+    ],
+    data: {
+      'form': {'period': 'yearly'},
+    },
+  ),
+  'ChipSelect': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'ChipSelect',
+        'label': 'Notify me about',
+        'value': {'@path': '/form/topics'},
+        'options': [
+          {'value': 'deploys', 'label': 'Deploys'},
+          {'value': 'incidents', 'label': 'Incidents'},
+          {'value': 'billing', 'label': 'Billing'},
+          {'value': 'security', 'label': 'Security'},
+          {'value': 'usage', 'label': 'Usage spikes'},
+        ],
+      },
+    ],
+    data: {
+      'form': {
+        'topics': ['deploys', 'incidents'],
+      },
+    },
+  ),
+  // Standard overlays.
+  'FlashcardFlip': GallerySample([
+    {
+      'id': 'root',
+      'component': 'FlashcardFlip',
+      'front': 'What does HTTP status 429 mean?',
+      'back': 'Too many requests: the client hit a rate limit.',
+      'hint': 'Click to flip',
+    },
+  ]),
+  'Popover': GallerySample(_popover),
+  'PopoverTrigger': GallerySample(_popover),
+  'PopoverContent': GallerySample(_popover),
+  'Modal': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Modal',
+      'title': 'Refund policy',
+      'trigger': 'open',
+      'content': 'body',
+    },
+    {'id': 'open', 'component': 'Button', 'label': 'Read the refund policy'},
+    {
+      'id': 'body',
+      'component': 'Text',
+      'text':
+          r'Refunds under $50 are approved at once. Larger ones take up to '
+          'two business days.',
+    },
+  ]),
+  // Ours: the playground's pages for these show props only.
+  'Pressable': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Pressable',
+      'padding': 3,
+      'border': true,
+      'radius': 'lg',
+      'onClick': {
+        'event': {'name': 'open_order'},
+      },
+      'children': ['t', 'c'],
+    },
+    {'id': 't', 'component': 'Title', 'text': 'Order #4821'},
+    {
+      'id': 'c',
+      'component': 'Caption',
+      'text': 'Shipped on Monday. Click for the details.',
+    },
+  ]),
+  'Radio': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Radio',
+      'value': 'solo',
+      'label': 'Send me a copy',
+    },
+  ]),
+  'Spacer': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Row',
+      'align': 'center',
+      'children': ['a', 's', 'b'],
+    },
+    {'id': 'a', 'component': 'Text', 'text': 'Subtotal'},
+    {'id': 's', 'component': 'Spacer'},
+    {'id': 'b', 'component': 'Text', 'text': r'$184.00'},
+  ]),
+  'CarouselMediaItem': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Carousel',
+      'children': ['a', 'b', 'c'],
+    },
+    {
+      'id': 'a',
+      'component': 'CarouselMediaItem',
+      'url': 'https://picsum.photos/id/1015/640/480',
+      'description': 'A river valley',
+      'size': 'sm',
+      'children': ['a_t'],
+    },
+    {
+      'id': 'b',
+      'component': 'CarouselMediaItem',
+      'url': 'https://picsum.photos/id/1016/640/480',
+      'description': 'A canyon',
+      'size': 'sm',
+      'children': ['b_t'],
+    },
+    {
+      'id': 'c',
+      'component': 'CarouselMediaItem',
+      'url': 'https://picsum.photos/id/1018/640/480',
+      'description': 'A mountain ridge',
+      'size': 'sm',
+      'children': ['c_t'],
+    },
+    {'id': 'a_t', 'component': 'Text', 'text': 'River valley'},
+    {'id': 'b_t', 'component': 'Text', 'text': 'Canyon'},
+    {'id': 'c_t', 'component': 'Text', 'text': 'Mountain ridge'},
+  ]),
+  'Image': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Image',
+      'url': 'https://picsum.photos/id/1015/800/450',
+      'description': 'A river valley',
+    },
+  ]),
+  'Map': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Map',
+      'markers': [
+        {'label': 'Vienna', 'lat': 48.2, 'lng': 16.37},
+        {'label': 'Graz', 'lat': 47.07, 'lng': 15.44},
+      ],
+      'route': true,
+      'height': 240,
+    },
+  ]),
+  'Favicon': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Row',
+      'gap': 2,
+      'align': 'center',
+      'children': ['i', 't'],
+    },
+    {
+      'id': 'i',
+      'component': 'Favicon',
+      'url': 'https://docs.flutter.dev',
+      'alt': 'Flutter',
+    },
+    {'id': 't', 'component': 'Text', 'text': 'docs.flutter.dev'},
+  ]),
+  'Video': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Video',
+      'url':
+          'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
+      'title': 'A bee on a flower',
+    },
+  ]),
+  'AudioPlayer': GallerySample([
+    {
+      'id': 'root',
+      'component': 'AudioPlayer',
+      'url':
+          'https://flutter.github.io/assets-for-api-docs/assets/audio/rooster.mp3',
+      'description': 'A rooster',
+    },
+  ]),
+  'ImageGrid': GallerySample([
+    {
+      'id': 'root',
+      'component': 'ImageGrid',
+      'layout': 'bento',
+      'images': [
+        {
+          'url': 'https://picsum.photos/id/1015/800/600',
+          'description': 'River valley',
+          'caption': 'River valley',
+        },
+        {
+          'url': 'https://picsum.photos/id/1016/800/600',
+          'description': 'Canyon',
+          'caption': 'Canyon',
+        },
+        {
+          'url': 'https://picsum.photos/id/1018/800/600',
+          'description': 'Mountain ridge',
+          'caption': 'Mountain ridge',
+        },
+      ],
+    },
+  ]),
   // Standard layout.
+  'Tabs': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Tabs',
+      'tabs': [
+        {'title': 'Overview', 'child': 'p1'},
+        {'title': 'Specs', 'child': 'p2'},
+      ],
+    },
+    {
+      'id': 'p1',
+      'component': 'Text',
+      'text': 'A light travel backpack with a padded laptop sleeve.',
+    },
+    {
+      'id': 'p2',
+      'component': 'Text',
+      'text': '22 liters, 1.1 kg, fits a 16-inch laptop.',
+    },
+  ]),
   'Box': GallerySample([
     {
       'id': 'root',
@@ -1313,6 +1854,31 @@ final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
     {'id': 'b', 'component': 'Text', 'text': 'Expected delivery: Thursday.'},
   ]),
   // Standard text.
+  'ShimmerText': GallerySample([
+    {'id': 'root', 'component': 'ShimmerText', 'text': 'Searching flights...'},
+  ]),
+  'Tooltip': GallerySample([
+    {
+      'id': 'root',
+      'component': 'Row',
+      'gap': 2,
+      'align': 'center',
+      'children': ['label', 'tip'],
+    },
+    {'id': 'label', 'component': 'Text', 'text': 'Audit log'},
+    {
+      'id': 'tip',
+      'component': 'Tooltip',
+      'trigger': 'badge',
+      'content': 'tip_text',
+    },
+    {'id': 'badge', 'component': 'Badge', 'label': 'Beta', 'color': 'info'},
+    {
+      'id': 'tip_text',
+      'component': 'Text',
+      'text': 'Available to every workspace in December.',
+    },
+  ]),
   'Title': GallerySample([
     {
       'id': 'root',
@@ -1405,6 +1971,83 @@ final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
     },
   ]),
   // Standard inputs.
+  'TextArea': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'TextArea',
+        'label': 'What could be better?',
+        'placeholder': 'Tell us in a sentence or two',
+        'rows': 3,
+        'value': {'@path': '/form/feedback'},
+      },
+    ],
+    data: {
+      'form': {'feedback': ''},
+    },
+  ),
+  'Slider': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'Slider',
+        'label': 'Monthly budget',
+        'min': 0,
+        'max': 5000,
+        'step': 100,
+        'value': {'@path': '/form/budget'},
+      },
+    ],
+    data: {
+      'form': {'budget': 1800},
+    },
+  ),
+  'SegmentedControl': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'SegmentedControl',
+        'label': 'Range',
+        'options': ['Day', 'Week', 'Month'],
+        'value': {'@path': '/form/range'},
+      },
+    ],
+    data: {
+      'form': {'range': 'Week'},
+    },
+  ),
+  'ChoicePicker': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'ChoicePicker',
+        'label': 'Notify me about',
+        'variant': 'multipleSelection',
+        'displayStyle': 'chips',
+        'options': ['Deploys', 'Incidents', 'Billing', 'New members'],
+        'value': {'@path': '/form/topics'},
+      },
+    ],
+    data: {
+      'form': {
+        'topics': ['Deploys', 'Incidents'],
+      },
+    },
+  ),
+  'DateTimeInput': GallerySample(
+    [
+      {
+        'id': 'root',
+        'component': 'DateTimeInput',
+        'label': 'Meeting time',
+        'enableTime': true,
+        'value': {'@path': '/form/meeting'},
+      },
+    ],
+    data: {
+      'form': {'meeting': '2026-11-12T14:30'},
+    },
+  ),
   'Button': GallerySample([
     {
       'id': 'root',
@@ -1514,6 +2157,17 @@ final Map<String, GallerySample> gallerySamples = SplayTreeMap.of({
     },
   ),
   // Standard data and media.
+  'HtmlView': GallerySample([
+    {
+      'id': 'root',
+      'component': 'HtmlView',
+      'title': 'Release notes',
+      'html':
+          '<h3 style="font-family: sans-serif">Release 4.2</h3><ul '
+          'style="font-family: sans-serif"><li>Faster search</li><li>New '
+          'audit log</li></ul>',
+    },
+  ]),
   'Table': GallerySample([
     {
       'id': 'root',
@@ -1848,3 +2502,49 @@ List<Map<String, Object?>> _stat(String id, String label, String value) => [
   {'id': '${id}_k', 'component': 'Caption', 'text': label},
   {'id': '${id}_v', 'component': 'Title', 'text': value, 'size': 'xl'},
 ];
+
+/// The Heatmap preview's week, busiest in working hours.
+List<Map<String, Object?>> _heat() {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const hours = ['00', '03', '06', '09', '12', '15', '18', '21'];
+  return [
+    for (final (di, day) in days.indexed)
+      for (final (hi, hour) in hours.indexed)
+        {
+          'x': hour,
+          'y': day,
+          'value':
+              (40 +
+                      860 *
+                          (di < 5 ? 1 : 0.35) *
+                          math.exp(-math.pow(hi - 4.2, 2) / 4.5) +
+                      ((di * 7 + hi * 13) % 9) * 12)
+                  .round(),
+        },
+  ];
+}
+
+/// The CandlestickChart preview's days: upstream's seeded walk, so the same
+/// candles every time.
+List<Map<String, Object?>> _walk(int seed, int n, double start, double vol) {
+  var s = seed;
+  double random() => (s = (s * 16807) % 2147483647) / 2147483647 - 0.5;
+  double cents(double value) => double.parse(value.toStringAsFixed(2));
+  final out = <Map<String, Object?>>[];
+  var price = start;
+  for (var i = 0; i < n; i++) {
+    final open = price;
+    final close = cents(open + random() * vol * 2 + vol * 0.08);
+    final high = cents(math.max(open, close) + random().abs() * vol);
+    final low = cents(math.min(open, close) - random().abs() * vol);
+    out.add({
+      'date': 'Sep ${i + 1}',
+      'open': cents(open),
+      'high': high,
+      'low': low,
+      'close': close,
+    });
+    price = close;
+  }
+  return out;
+}

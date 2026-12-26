@@ -5,6 +5,7 @@ import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:a2ui_kit/src/data/owned_data.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/interaction/checks.dart';
+import 'package:a2ui_kit/src/foundation/interaction/click_capture.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:a2ui_kit/src/foundation/interaction/links.dart';
 import 'package:a2ui_kit/src/foundation/node_watch.dart';
@@ -73,6 +74,13 @@ BoxDecoration controlDecoration(
   borderRadius: BorderRadius.circular(pill ? 9999 : (theme.radius('md') ?? 8)),
 );
 
+/// CopilotKit's `textFont(size)`: the size and the line height of [size]
+/// on the surface's text, whose colour it keeps.
+TextStyle controlTextStyle(BuildContext context, A2uiTextSize size) {
+  final (em, lineHeight) = textScale(size);
+  return TextStyle(fontSize: baseFontSize(context) * em, height: lineHeight);
+}
+
 /// The style of a field's label: the `sm` text size, medium, secondary.
 TextStyle fieldLabelStyle(BuildContext context) {
   final theme = A2uiKitScope.themeOf(context);
@@ -130,6 +138,9 @@ class Activatable extends StatefulWidget {
     this.borderRadius = BorderRadius.zero,
     this.ringColor = A2uiColorToken.focus,
     this.ringOffset = 1,
+    this.shortcuts = activateShortcuts,
+    this.excludeSemantics = false,
+    this.enabled = true,
     super.key,
   });
 
@@ -149,6 +160,19 @@ class Activatable extends StatefulWidget {
   /// `focus-visible:ring-2`, drawn just outside the box).
   final double ringOffset;
 
+  /// The keys that activate it: a link's by default, `buttonShortcuts` for a
+  /// `<button>`.
+  final Map<ShortcutActivator, Intent> shortcuts;
+
+  /// Whether the [Semantics] around it names it and has its tap: [child] and
+  /// the tap here then say nothing of their own, and that node still tells a
+  /// screen reader that the keyboard is on it.
+  final bool excludeSemantics;
+
+  /// Whether a screen reader hears that it takes the focus. Whoever disables
+  /// it keeps the focus and the pointer off it.
+  final bool enabled;
+
   @override
   State<Activatable> createState() => _ActivatableState();
 }
@@ -159,6 +183,11 @@ class _ActivatableState extends State<Activatable> {
     ..addListener(_changed);
 
   void _changed() => setState(() {});
+
+  void _activate() {
+    ClickCapture.notify(context);
+    widget.onActivate();
+  }
 
   @override
   void dispose() {
@@ -179,11 +208,12 @@ class _ActivatableState extends State<Activatable> {
         child: FocusableActionDetector(
           focusNode: _node,
           mouseCursor: SystemMouseCursors.click,
-          shortcuts: activateShortcuts,
+          includeFocusSemantics: widget.enabled,
+          shortcuts: widget.shortcuts,
           actions: {
             ActivateIntent: CallbackAction<ActivateIntent>(
               onInvoke: (_) {
-                widget.onActivate();
+                _activate();
                 return null;
               },
             ),
@@ -191,13 +221,17 @@ class _ActivatableState extends State<Activatable> {
           child: _focus.listen(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: widget.onActivate,
+              excludeFromSemantics: widget.excludeSemantics,
+              onTap: _activate,
               child: FocusRing(
                 visible: _focus.visible,
                 borderRadius: widget.borderRadius,
                 color: widget.ringColor,
                 offset: widget.ringOffset,
-                child: widget.child,
+                child: ExcludeSemantics(
+                  excluding: widget.excludeSemantics,
+                  child: widget.child,
+                ),
               ),
             ),
           ),
@@ -350,8 +384,8 @@ Widget withMaterialLocalizations(BuildContext context, Widget child) {
 String asInputText(Object? value) =>
     ComponentProps.asString(value) ?? (value == null ? '' : '$value');
 
-/// An option of a Select or a RadioGroup: a string, or
-/// `{value, label?, description?}`.
+/// An option of a Select, RadioGroup, SegmentedControl or ChoicePicker: a
+/// string, or `{value, label?, description?}`.
 @immutable
 class InputOption {
   /// An option.

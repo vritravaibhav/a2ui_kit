@@ -6,6 +6,7 @@ import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/css/css_length.dart';
 import 'package:a2ui_kit/src/foundation/icons/lucide.dart';
+import 'package:a2ui_kit/src/foundation/interaction/click_capture.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:a2ui_kit/src/foundation/layout/box_style.dart';
 import 'package:a2ui_kit/src/foundation/layout/render_css_flex.dart';
@@ -236,6 +237,11 @@ class _PlaygroundSecondaryButtonState extends State<PlaygroundSecondaryButton> {
 
   void _changed() => setState(() {});
 
+  void _press() {
+    ClickCapture.notify(context);
+    widget.onPressed();
+  }
+
   @override
   void dispose() {
     _focus
@@ -255,15 +261,16 @@ class _PlaygroundSecondaryButtonState extends State<PlaygroundSecondaryButton> {
       child: FocusableActionDetector(
         focusNode: _node,
         mouseCursor: SystemMouseCursors.click,
+        shortcuts: buttonShortcuts,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => widget.onPressed(),
+            onInvoke: (_) => _press(),
           ),
         },
         child: _focus.listen(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: widget.onPressed,
+            onTap: _press,
             child: FocusRing(
               visible: _focus.visible,
               borderRadius: radius,

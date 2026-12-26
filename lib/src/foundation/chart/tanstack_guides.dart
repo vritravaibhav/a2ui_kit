@@ -113,9 +113,10 @@ class TanstackText {
   TextPainter _painter(
     String text,
     double fontSize,
-    FontWeight? weight, [
+    FontWeight? weight, {
     Color? color,
-  ]) => TextPainter(
+    Paint? foreground,
+  }) => TextPainter(
     text: TextSpan(
       text: text,
       style: TextStyle(
@@ -124,6 +125,7 @@ class TanstackText {
         fontSize: fontSize,
         fontWeight: weight,
         color: color,
+        foreground: foreground,
       ),
     ),
     textDirection: TextDirection.ltr,
@@ -193,20 +195,102 @@ class TanstackText {
     return rotateBounds(bounds, label.x, label.y, rotate);
   }
 
+  /// The font size for the names a chart draws inside its plot of [room],
+  /// [cssSize] upstream: grown with the reader's text size ([size]) as long
+  /// as each of [labels] stays in the plot and off the others, and
+  /// [cssSize] at least. Upstream's names never grow, and their places
+  /// leave no room for it.
+  double fittedSize(double cssSize, Size room, List<TanstackLabel> labels) {
+    final grown = size(cssSize);
+    final measured = [
+      for (final label in labels)
+        if (label.x.isFinite && label.y.isFinite)
+          (
+            at: Offset(label.x, label.y),
+            box: measure(
+              label.text,
+              grown,
+              fontWeight: label.fontWeight,
+              anchor: label.anchor,
+              baseline: label.baseline,
+            ),
+          ),
+    ];
+    bool fits(double fontSize) {
+      final part = fontSize / grown;
+      final boxes = [
+        for (final (:at, :box) in measured)
+          Rect.fromLTRB(
+            at.dx + box.left * part,
+            at.dy + box.top * part,
+            at.dx + box.right * part,
+            at.dy + box.bottom * part,
+          ),
+      ];
+      for (final (i, box) in boxes.indexed) {
+        if (box.left < 0 ||
+            box.top < 0 ||
+            box.right > room.width ||
+            box.bottom > room.height) {
+          return false;
+        }
+        for (var j = 0; j < i; j++) {
+          if (box.overlaps(boxes[j])) return false;
+        }
+      }
+      return true;
+    }
+
+    var fitted = grown;
+    while (fitted > cssSize && !fits(fitted)) {
+      fitted = math.max(cssSize, fitted - .5);
+    }
+    return fitted;
+  }
+
   /// Paints [label] on [canvas]; nothing when its anchor is not finite.
+  /// With a [stroke] the glyphs' outlines are drawn over their fill,
+  /// [strokeWidth] wide (SVG paints a `<text>`'s fill, then its stroke).
   // dist/svg-renderer.js:64-71 writes `x`, `y` and the rotation's centre as
   // they are (`number(NaN)` is "NaN", dist/markup-internal.js:1-3); the
   // browser draws nothing for a coordinate it can't parse (RULEBOOK
   // section 6 item 3).
-  void paint(Canvas canvas, TanstackLabel label) {
+  void paint(
+    Canvas canvas,
+    TanstackLabel label, {
+    Color? stroke,
+    double strokeWidth = 1,
+  }) {
     if (label.text.isEmpty) return;
     if (!label.x.isFinite || !label.y.isFinite) return;
-    final painter = _painter(
-      label.text,
-      label.fontSize,
-      label.fontWeight,
-      label.color,
+    _paint(
+      canvas,
+      label,
+      _painter(
+        label.text,
+        label.fontSize,
+        label.fontWeight,
+        color: label.color,
+      ),
     );
+    if (stroke == null) return;
+    _paint(
+      canvas,
+      label,
+      _painter(
+        label.text,
+        label.fontSize,
+        label.fontWeight,
+        foreground: Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..color = stroke,
+      ),
+    );
+  }
+
+  /// Paints [painter], [label]'s text, at the label's place and lets it go.
+  void _paint(Canvas canvas, TanstackLabel label, TextPainter painter) {
     final width = painter.width;
     final ascent = painter.computeDistanceToActualBaseline(
       TextBaseline.alphabetic,
@@ -431,8 +515,10 @@ class TanstackCartesianLayout {
 
   /// Lays out a chart [size] with a bottom [x] axis and a left [y] axis:
   /// the margins start at 4 and grow to every label's bounds plus 4, in up
-  /// to 4 passes.
-  // @tanstack/charts 1.1.0 dist/scene.js:543-566 (`resolveSceneLayout`)
+  /// to 4 passes; the labels of the marks ([markLabels], for a plot box:
+  /// TanStack's `layoutLabels`) push them out as the axes' do.
+  // @tanstack/charts 1.1.0 dist/scene.js:543-566 (`resolveSceneLayout`),
+  // 695-720 (`measureMargin`)
   factory TanstackCartesianLayout.resolve({
     required Size size,
     required TanstackText text,
@@ -440,6 +526,7 @@ class TanstackCartesianLayout {
     required Color titleColor,
     TanstackAxisGuide? x,
     TanstackAxisGuide? y,
+    List<TanstackLabel> Function(Rect chart)? markLabels,
   }) {
     TanstackCartesianLayout compile(TanstackMargin margin) =>
         TanstackCartesianLayout._compile(
@@ -450,6 +537,7 @@ class TanstackCartesianLayout {
           titleColor: titleColor,
           x: x,
           y: y,
+          markLabels: markLabels,
         );
     final hasGuides = x != null || y != null;
     final inset = hasGuides ? tanstackGuideInset : 0.0;
@@ -481,6 +569,7 @@ class TanstackCartesianLayout {
     required Color titleColor,
     TanstackAxisGuide? x,
     TanstackAxisGuide? y,
+    List<TanstackLabel> Function(Rect chart)? markLabels,
   }) {
     final width = size.width;
     final chart = Rect.fromLTWH(
@@ -618,6 +707,13 @@ class TanstackCartesianLayout {
         label.x = tickOuter - 8 - (local.left + local.width);
         include(text.labelBounds(label));
         yTitle = label;
+      }
+    }
+    if (markLabels != null) {
+      // @tanstack/charts 1.1.0 dist/scene.js:750-755 (`includeLabelMargin`:
+      // a label with no text pushes nothing)
+      for (final label in markLabels(chart)) {
+        if (label.text.isNotEmpty) include(text.labelBounds(label));
       }
     }
     return TanstackCartesianLayout._(

@@ -50,7 +50,6 @@ Widget buildImage(
 /// `<img>` element, which gives no pixels: the element's own
 /// `naturalWidth` and `naturalHeight` are read instead, and CSS's default
 /// object size (300×150) stands in only when even that fails.
-@visibleForTesting
 Size naturalSizeOf(ImageInfo info) {
   try {
     return Size(info.image.width / info.scale, info.image.height / info.scale);

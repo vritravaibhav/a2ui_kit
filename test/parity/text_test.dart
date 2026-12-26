@@ -3,7 +3,7 @@
 // (MIT, (c) Atai Barkai). Each test names its upstream line.
 //
 // ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
-// Parity for: Title, Text, Caption, Label, Badge, Markdown, Link, Column, Bold, Code, Math
+// Parity for: Title, Text, Caption, Label, Badge, Markdown, Link, Column, Bold, Code, Math, ShimmerText, Tooltip
 //
 // The surfaces are the standard catalog in the standard look
 // (renderStandard). Label is the standard Label itself: text.test.tsx
@@ -38,6 +38,11 @@
 // - :235, the `katex-error` class: KaTeX's error span, the source drawn in
 //   KaTeX's error colour (#cc0000) with KaTeX's message as its tooltip
 //   (the span's `title`).
+// - :243, `style.animation` and the stylesheet's reduced-motion rule: the
+//   highlight moves over the text, and stands still with reduced motion.
+// - :254, `aria-describedby` naming the `role="tooltip"` element: the
+//   trigger's node carries the content's text as its tooltip; `hidden`: the
+//   content is not drawn.
 //
 // Not ported (bound to internals):
 // - text.test.tsx:23, `Text.props` without `children`: createGenerativeUI's
@@ -83,10 +88,6 @@
 //   Streamdown) and that this package does not have. Their behaviours are
 //   tested through the standard Markdown all the same (`(behaviour)`
 //   below).
-//
-// Later phase (no Dart yet):
-// - :243 ShimmerText and reduced motion; :254 Tooltip on focus, hover and
-//   Escape.
 
 import 'dart:ui' show Tristate;
 
@@ -854,6 +855,71 @@ void main() {
         ),
         findsOne,
       );
+    });
+
+    // text.test.tsx:243
+    testWidgets('renders ShimmerText with a shimmer that stops for reduced '
+        'motion', (tester) async {
+      const nodes = [
+        {'id': 'root', 'component': 'ShimmerText', 'text': 'Thinking'},
+      ];
+      // `a2ui-shimmer 1.5s linear infinite`.
+      await renderStandard(tester, nodes);
+      expect(find.text('Thinking', findRichText: true), findsOneWidget);
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(const Duration(seconds: 9));
+      expect(tester.hasRunningAnimations, isTrue);
+      // `animation: none!important`.
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pump();
+      expect(find.text('Thinking', findRichText: true), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    // text.test.tsx:254
+    testWidgets('shows the Tooltip content on focus and on hover, and hides '
+        'it on Escape', (tester) async {
+      await renderStandard(tester, [
+        {'id': 'root', 'component': 'Tooltip', 'trigger': 't', 'content': 'c'},
+        {'id': 't', 'component': 'Badge', 'label': 'Beta'},
+        {'id': 'c', 'component': 'Text', 'text': 'Not stable yet'},
+      ]);
+      await tester.pump();
+      final tip = find.text('Not stable yet', findRichText: true);
+      expect(
+        find.semantics.byPredicate((node) => node.tooltip == 'Not stable yet'),
+        findsOne,
+      );
+      expect(tip, findsNothing);
+
+      // trigger.focus().
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(tip, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(tip, findsNothing);
+      // trigger.blur().
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pump();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(700, 500));
+      await tester.pump();
+      expect(tip, findsNothing);
+      await mouse.moveTo(
+        tester.getCenter(find.text('Beta', findRichText: true)),
+      );
+      await tester.pump();
+      expect(tip, findsOneWidget);
+      await mouse.moveTo(const Offset(700, 500));
+      await tester.pump();
+      expect(tip, findsNothing);
     });
   });
 

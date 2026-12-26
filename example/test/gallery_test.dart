@@ -86,7 +86,7 @@ void main() {
   });
 
   testWidgets('switches brightness and the three looks', (tester) async {
-    await _pumpGallery(tester);
+    await _pumpGallery(tester, initialSample: 'Agenda');
     await tester.tap(find.byTooltip('Brightness'));
     await tester.pumpAndSettle();
     for (final look in ['Playground', 'Standard', 'Material']) {

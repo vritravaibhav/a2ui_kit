@@ -294,7 +294,15 @@ class PlaygroundChartFrame extends StatelessWidget {
     final showLegend = legend.length > 1;
     final hasTitle = title != null && title!.isNotEmpty;
     final hasSubtitle = subtitle != null && subtitle!.isNotEmpty;
-    final side = aside ?? (showLegend ? ChartLegend(items: legend) : null);
+    // Only the legend has `pt-0.5` (chart-kit.tsx:290-291).
+    final side =
+        aside ??
+        (showLegend
+            ? Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: ChartLegend(items: legend),
+              )
+            : null);
     final card = playgroundCardDecoration(tokens);
     // `overflow-hidden` clips at the padding box: inside the border, each
     // corner's radius less the border's width (CSS Overflow 3, 3.1; CSS
@@ -375,10 +383,7 @@ class PlaygroundChartFrame extends StatelessWidget {
                           style: const A2uiFlexItemStyle(
                             minWidth: A2uiLength.zero,
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: side,
-                          ),
+                          child: side,
                         ),
                     ],
                   ),
@@ -437,18 +442,27 @@ class ChartEmptyState extends StatelessWidget {
   }
 }
 
-/// The playground's `.a2-shimmer` bar: the shimmer colour, fully rounded,
-/// its opacity pulsing between 1 and .5 every second (transitions.dev's
-/// skeleton pulse). Still under reduced motion.
+/// The playground's `.a2-shimmer` bar: the shimmer colour, fully rounded
+/// unless [radius] says otherwise, its opacity pulsing between 1 and .5
+/// every second (transitions.dev's skeleton pulse). Still under reduced
+/// motion.
 class ChartShimmer extends StatefulWidget {
   /// A bar [width] wide (the width offered when null) and [height] tall.
-  const ChartShimmer({required this.height, this.width, super.key});
+  const ChartShimmer({
+    required this.height,
+    this.width,
+    this.radius,
+    super.key,
+  });
 
   /// The width, or null to fill.
   final double? width;
 
   /// The height.
   final double height;
+
+  /// The radius of the corners; half the [height] when null.
+  final double? radius;
 
   /// One pulse.
   static const Duration period = Duration(milliseconds: 1000);
@@ -500,7 +514,9 @@ class _ChartShimmerState extends State<ChartShimmer>
         height: widget.height,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(widget.height / 2),
+          borderRadius: BorderRadius.circular(
+            widget.radius ?? widget.height / 2,
+          ),
         ),
       ),
     );
@@ -562,12 +578,22 @@ class PlaygroundChartStyle {
   }
 }
 
+/// The height a playground chart asked to be [height] tall is drawn at: 0
+/// for less, 1 for one that is not finite (`1e400` in JSON).
+///
+/// `height: Infinitypx` is no CSS, so the browser drops it and the host's
+/// height is `auto` (@tanstack/charts 1.1.0 dist/react/RendererChart.js:
+/// 103-106); the scene is 1px tall (dist/scene.js:1288-1290, `finiteSize`),
+/// and so is the `<svg>`, by its `viewBox`'s ratio (dist/svg-renderer.js:
+/// 25; SVG 2, 8.12 "Intrinsic sizing properties of SVG content").
+double plotHeight(double height) => height.isFinite ? math.max(0, height) : 1;
+
 /// A playground chart's drawing (TanStack's `<Chart>` in a `Plot`): the
 /// interactive [ChartPlot] of [scene] with the playground's tooltip, read
 /// by screen readers as an image named [label] followed by a table of the
 /// data ([columns], [rows]).
 class PlaygroundPlot extends StatelessWidget {
-  /// A drawing [height] pixels tall.
+  /// A drawing [height] pixels tall ([plotHeight]).
   const PlaygroundPlot({
     required this.height,
     required this.label,
@@ -623,7 +649,7 @@ class PlaygroundPlot extends StatelessWidget {
           label: label,
           child: ExcludeSemantics(
             child: ChartPlot(
-              height: math.max(0, height),
+              height: plotHeight(height),
               width: width,
               interaction: ChartInteraction.tanstack,
               fallbackWidth: kTanstackFallbackWidth,
@@ -666,7 +692,7 @@ class PlaygroundPlot extends StatelessWidget {
 /// cell, the label (it wraps) and the value (right-aligned, tabular, on one
 /// line). An active row (a stack's Total) is bold on a 12% tint of the
 /// text colour that reaches 2px past it. Rows have no gap. The rem is taken
-/// as 16px.
+/// as 16px. Or, with [ChartTooltipContent.text], that text alone.
 // @tanstack/charts 1.1.0 dist/tooltip.js:302-326 (`tooltipCardStyle`,
 // `createTooltip`), 504-544 (`paintStructuredTooltip`) and 574-581
 // (`createTooltipSwatch`); chart-kit.tsx `TOOLTIP_VARS`
@@ -711,6 +737,9 @@ class PlaygroundChartTooltip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // dist/tooltip.js:500-503 (`paintPlainTooltip`): the text is
+                // the box's whole content.
+                if (content.text case final text?) Text(text),
                 if (hasTitle)
                   Padding(
                     padding: EdgeInsets.only(

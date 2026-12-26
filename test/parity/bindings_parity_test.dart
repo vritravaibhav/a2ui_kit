@@ -4,8 +4,8 @@
 // from the a2ui-renderer standard catalog. Each test names its upstream
 // line.
 //
-// Parity for: Chart, Select, RadioGroup, List, TextField, Column, Table
-// Signals for: SegmentedControl, DateTimeInput
+// ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
+// Parity for: Chart, DateTimeInput, FollowUp, ImageGrid, List, RadioGroup, SegmentedControl, Select, Slider, TextField, Column, Table
 //
 // Upstream renders `standardUI`, as `renderStandard` does, and mocks
 // recharts away so that the Chart shows its data-table fallback. The
@@ -14,9 +14,6 @@
 // whose text is the value, inside the table node, with the table roles
 // RULEBOOK section 0 gives it). `reportError` not called is `errors`
 // empty, read after a pump.
-// A test that mixes built and later-phase components ports its built part
-// and keeps the later-phase components in its surface, where they draw
-// nothing yet (RULEBOOK section 6, item 2).
 //
 // Not ported (bound to internals):
 // - :166 the native `<select>`'s option values (in :131): the Select is a
@@ -25,22 +22,23 @@
 // - :172 `input[type="radio"]` (in :131): read as the radios of the
 //   semantics tree (in a mutually exclusive group) under the RadioGroup's
 //   radio-group node; a SegmentedControl's `role="radio"` buttons are no
-//   `input[type="radio"]`.
-// - :207 `getByPlaceholderText` (in :175): read as the field's hint text.
+//   `input[type="radio"]`, so its two are counted apart.
+// - :23, :57 `input[type="range"]` and its `min`, `max` and `step`: read as
+//   the slider node's least and greatest value and the values a step up and
+//   down.
+// - :208 `input[type="date"]` and its `min` and `max`: read as the first and
+//   last date that the picker of the date field offers (a documented
+//   difference: the field is a button that opens Material's picker).
+// - :207 `getByPlaceholderText` (in :175): read as the text the empty field
+//   shows.
 // - :100 `querySelectorAll("tbody tr")` (in :79): read as the table's row
 //   nodes after its header row.
-//
-// Later phase (no Dart yet):
-// - Slider: :23 (min, max, step, label, unit and marks bound), :57 (its
-//   defaults when the bound paths are missing).
-// - FollowUp and ImageGrid: :215 (items and images bound).
-// - SegmentedControl, the third control of :131; DateTimeInput and its
-//   bound `min` and `max` (:208-:212), the third control of :175.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart' show SemanticsRole;
+import 'package:flutter/semantics.dart' show SemanticsNode, SemanticsRole;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/input_controls.dart';
 import '../helpers/parity.dart';
 
 /// The value of each option of the one Select on screen, in order:
@@ -73,6 +71,76 @@ Future<List<Object?>> _selectOptionValues(
 
 void main() {
   group('standard catalog: data-model bindings on literal props (parity)', () {
+    // bindings-parity.test.tsx:23
+    testWidgets(
+      'Slider min/max/step/label/unit/marks accept { path } bindings',
+      (tester) async {
+        final view = await renderStandard(
+          tester,
+          [
+            {
+              'id': 'root',
+              'component': 'Slider',
+              'value': {'@path': '/seats'},
+              'min': {'@path': '/limits/min'},
+              'max': {'@path': '/limits/max'},
+              'step': {'@path': '/limits/step'},
+              'label': {'@path': '/copy/label'},
+              'unit': {'@path': '/copy/unit'},
+              'marks': {'@path': '/marks'},
+            },
+          ],
+          data: {
+            'seats': 12,
+            'limits': {'min': 5, 'max': 40, 'step': 5},
+            'copy': {'label': 'Seats', 'unit': 'users'},
+            'marks': [
+              {'value': 5, 'label': 'Few'},
+              {'value': 40},
+            ],
+          },
+        );
+        expect(find.text('Seats'), findsOneWidget);
+        await tester.pump();
+        expect(view.errors, isEmpty);
+        final range = singleNode(rangeInput('Seats'));
+        expect(range.minValue, '5');
+        expect(range.maxValue, '40');
+        // step "5": the range input holds 10 for 12 (Chromium 159), and
+        // moves to 15 and 5.
+        expect(range.increasedValue, '15 users');
+        expect(range.decreasedValue, '5 users');
+        expect(find.text('12 users'), findsOneWidget);
+        expect(find.text('Few'), findsOneWidget);
+      },
+    );
+
+    // bindings-parity.test.tsx:57
+    testWidgets('Slider keeps its defaults when bound paths are missing', (
+      tester,
+    ) async {
+      final view = await renderStandard(
+        tester,
+        [
+          {
+            'id': 'root',
+            'component': 'Slider',
+            'value': {'@path': '/v'},
+            'min': {'@path': '/nope/min'},
+            'max': {'@path': '/nope/max'},
+            'label': 'Volume',
+          },
+        ],
+        data: {'v': 30},
+      );
+      expect(find.text('Volume'), findsOneWidget);
+      final range = singleNode(rangeInput('Volume'));
+      expect(range.minValue, '0');
+      expect(range.maxValue, '100');
+      await tester.pump();
+      expect(view.errors, isEmpty);
+    });
+
     // bindings-parity.test.tsx:79
     testWidgets('Table rows and columns resolve from data paths', (
       tester,
@@ -182,7 +250,7 @@ void main() {
 
     // bindings-parity.test.tsx:131
     testWidgets('Select, RadioGroup and SegmentedControl options resolve '
-        'from data paths: the Select and the RadioGroup', (tester) async {
+        'from data paths', (tester) async {
       final view = await renderStandard(
         tester,
         [
@@ -204,7 +272,6 @@ void main() {
             'value': {'@path': '/plan'},
             'options': {'@path': '/plans'},
           },
-          // Later phase: the SegmentedControl draws nothing yet.
           {
             'id': 'g',
             'component': 'SegmentedControl',
@@ -232,27 +299,31 @@ void main() {
         ],
         ['team', 'enterprise'],
       );
-      // Two radio inputs: the RadioGroup's.
-      final radios = find.semantics.byPredicate(
-        (node) => node.flagsCollection.isInMutuallyExclusiveGroup,
-      );
-      expect(
-        find.semantics.descendant(
-          of: find.semantics.byPredicate(
-            (node) => node.role == SemanticsRole.radioGroup,
-          ),
-          matching: radios,
-        ),
-        findsNWidgets(2),
-      );
-      // Later phase: the SegmentedControl draws nothing yet, so these are
-      // all the radios. When this fails, it is built: port its part.
-      expect(radios, findsNWidgets(2));
+      // Two radio inputs, the RadioGroup's, and the SegmentedControl's two
+      // `role="radio"` buttons, each pair in a radio group.
+      final groups = find.semantics
+          .byPredicate((node) => node.role == SemanticsRole.radioGroup)
+          .evaluate()
+          .toList();
+      expect(groups, hasLength(2));
+      for (final group in groups) {
+        final labels = <String>[];
+        bool visit(SemanticsNode node) {
+          if (node.flagsCollection.isInMutuallyExclusiveGroup) {
+            labels.add(node.label);
+          }
+          node.visitChildren(visit);
+          return true;
+        }
+
+        group.visitChildren(visit);
+        expect(labels, ['Team', 'Enterprise']);
+      }
     });
 
     // bindings-parity.test.tsx:175
     testWidgets('List items, text-field labels and DateTimeInput bounds '
-        'resolve from data paths: the List and the TextField', (tester) async {
+        'resolve from data paths', (tester) async {
       final view = await renderStandard(
         tester,
         [
@@ -273,7 +344,6 @@ void main() {
             'label': {'@path': '/copy/name'},
             'placeholder': {'@path': '/copy/hint'},
           },
-          // Later phase: the DateTimeInput draws nothing yet.
           {
             'id': 'd',
             'component': 'DateTimeInput',
@@ -297,21 +367,72 @@ void main() {
       expect(view.errors, isEmpty);
       expect(find.text('Write tests'), findsOneWidget);
       expect(find.text('Name'), findsOneWidget);
-      // getByPlaceholderText("Your name"): the field's hint.
+      // getByPlaceholderText("Your name"): the text in the empty field.
       expect(
-        tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
-        'Your name',
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.text('Your name'),
+        ),
+        findsOneWidget,
       );
-      // Later phase: the DateTimeInput draws nothing yet, so the TextField
-      // is the one input and no node reads its dates. When this fails, it
-      // is built: port its bound `min` and `max` (:208-:212).
-      expect(find.byType(EditableText), findsOneWidget);
+      // date.min and date.max.
+      await tester.tap(find.text('01/05/2026'));
+      await tester.pumpAndSettle();
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.firstDate, DateTime(2026));
+      expect(picker.lastDate, DateTime(2026, 1, 31));
+    });
+
+    // bindings-parity.test.tsx:215
+    testWidgets('FollowUp items and ImageGrid images resolve from data paths', (
+      tester,
+    ) async {
+      final view = await renderStandard(
+        tester,
+        [
+          {
+            'id': 'root',
+            'component': 'Column',
+            'children': ['f', 'g'],
+          },
+          {
+            'id': 'f',
+            'component': 'FollowUp',
+            'items': {'@path': '/next'},
+          },
+          {
+            'id': 'g',
+            'component': 'ImageGrid',
+            'images': {'@path': '/pics'},
+          },
+        ],
+        data: {
+          'next': [
+            'Cheaper',
+            {'label': 'Luxury'},
+          ],
+          'pics': [
+            {'url': 'https://example.com/1.png', 'description': 'one'},
+          ],
+        },
+      );
       expect(
         find.semantics.byPredicate(
-          (node) => '${node.label} ${node.value}'.contains('2026'),
+          (node) => node.label == 'Luxury' && node.flagsCollection.isButton,
         ),
-        findsNothing,
+        findsOne,
       );
+      // getByAltText("one"): the image node a screen reader reads by it.
+      expect(
+        find.semantics.byPredicate(
+          (node) => node.label == 'one' && node.flagsCollection.isImage,
+        ),
+        findsOne,
+      );
+      await tester.pump();
+      expect(view.errors, isEmpty);
     });
   });
 }

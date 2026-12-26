@@ -6,6 +6,7 @@ import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/icons/lucide.dart';
 import 'package:a2ui_kit/src/foundation/interaction/checks.dart';
+import 'package:a2ui_kit/src/foundation/interaction/click_capture.dart';
 import 'package:a2ui_kit/src/foundation/interaction/envelope.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:a2ui_kit/src/foundation/interaction/form_scope.dart';
@@ -246,6 +247,7 @@ class _KitButtonState extends State<KitButton> implements FormSubmitButton {
 
   Future<void> _press() async {
     if (widget.disabled) return;
+    ClickCapture.notify(context);
     final form = widget.submit ? A2uiFormScope.maybeOf(context) : null;
     if (form != null) {
       await form.submit();
@@ -350,16 +352,24 @@ class _KitButtonState extends State<KitButton> implements FormSubmitButton {
       mouseCursor: widget.disabled
           ? SystemMouseCursors.forbidden
           : SystemMouseCursors.click,
+      shortcuts: buttonShortcuts,
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
           onInvoke: (_) => unawaited(_press()),
         ),
       },
       child: _focus.listen(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        // The tap action is a node of its own, as [FocusTarget]'s: a disabled
+        // button takes the tap and does nothing, so a Pressable around it is
+        // not pressed, and it has no tap action for a screen reader.
+        child: Semantics(
           onTap: widget.disabled ? null : () => unawaited(_press()),
-          child: button,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: widget.disabled ? () {} : () => unawaited(_press()),
+            child: button,
+          ),
         ),
       ),
     );

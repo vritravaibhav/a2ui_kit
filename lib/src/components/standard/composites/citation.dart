@@ -221,25 +221,24 @@ class _Marker extends StatelessWidget {
         label: 'Source $label',
         expanded: open,
         onTap: onPressed,
-        child: ExcludeSemantics(
-          child: Activatable(
-            onActivate: onPressed,
-            borderRadius: BorderRadius.circular(9999),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.color(A2uiColorToken.surfaceSecondary),
-                borderRadius: BorderRadius.circular(9999),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    height: 1,
-                    fontWeight: FontWeight.w500,
-                    color: theme.color(A2uiColorToken.textSecondary),
-                  ),
+        child: Activatable(
+          excludeSemantics: true,
+          onActivate: onPressed,
+          borderRadius: BorderRadius.circular(9999),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.color(A2uiColorToken.surfaceSecondary),
+              borderRadius: BorderRadius.circular(9999),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  height: 1,
+                  fontWeight: FontWeight.w500,
+                  color: theme.color(A2uiColorToken.textSecondary),
                 ),
               ),
             ),
@@ -365,17 +364,16 @@ class _OpenSource extends StatelessWidget {
       link: true,
       label: 'Open source',
       onTap: open,
-      child: ExcludeSemantics(
-        child: Activatable(
-          onActivate: open,
-          borderRadius: BorderRadius.circular(2),
-          child: Text(
-            'Open source',
-            style: TextStyle(
-              fontSize: base * xsEm,
-              height: xsHeight,
-              color: theme.color(A2uiColorToken.textInfo),
-            ),
+      child: Activatable(
+        excludeSemantics: true,
+        onActivate: open,
+        borderRadius: BorderRadius.circular(2),
+        child: Text(
+          'Open source',
+          style: TextStyle(
+            fontSize: base * xsEm,
+            height: xsHeight,
+            color: theme.color(A2uiColorToken.textInfo),
           ),
         ),
       ),

@@ -3,8 +3,12 @@ import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/document/props.g.dart';
 import 'package:a2ui_kit/src/foundation/interaction/checks.dart';
 import 'package:a2ui_kit/src/foundation/interaction/envelope.dart';
+import 'package:a2ui_kit/src/foundation/interaction/focus_scroll.dart';
 import 'package:a2ui_kit/src/foundation/interaction/focus_visible.dart';
 import 'package:a2ui_kit/src/foundation/interaction/form_scope.dart';
+import 'package:a2ui_kit/src/foundation/layout/bottom_baseline.dart';
+import 'package:a2ui_kit/src/foundation/layout/box_style.dart';
+import 'package:a2ui_kit/src/foundation/layout/render_css_flex.dart';
 import 'package:a2ui_kit/src/foundation/node_watch.dart';
 import 'package:a2ui_kit/src/foundation/scope.dart';
 import 'package:a2ui_kit/src/foundation/text/text_styles.dart';
@@ -42,14 +46,16 @@ class CheckMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = A2uiKitScope.themeOf(context);
-    return CustomPaint(
-      size: const Size.square(20),
-      painter: _CheckMarkPainter(
-        kind: kind,
-        checked: checked,
-        border: theme.color(A2uiColorToken.borderStrong),
-        fill: theme.color(A2uiColorToken.control),
-        accent: theme.color(A2uiColorToken.accent),
+    return BottomBaseline(
+      child: CustomPaint(
+        size: const Size.square(20),
+        painter: _CheckMarkPainter(
+          kind: kind,
+          checked: checked,
+          border: theme.color(A2uiColorToken.borderStrong),
+          fill: theme.color(A2uiColorToken.control),
+          accent: theme.color(A2uiColorToken.accent),
+        ),
       ),
     );
   }
@@ -264,7 +270,7 @@ class _CheckBoxViewState extends State<_CheckBoxView>
       _reported = message;
       _touched = true;
     });
-    _focus.requestFocus();
+    focusAndShow(_focus);
   }
 
   @override
@@ -282,26 +288,32 @@ class _CheckBoxViewState extends State<_CheckBoxView>
     final kind = widget.shape == CheckBoxShape.square
         ? CheckMarkKind.square
         : CheckMarkKind.round;
-    Widget row = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
+    // The `<label>`: `display: inline-flex` (inputs.tsx:1206-1214).
+    Widget row = CssFlex(
+      flex: const A2uiFlexStyle(
+        direction: Axis.horizontal,
+        align: A2uiAlign.center,
+        columnGap: 8,
+      ),
+      box: const A2uiBoxStyle(fill: false),
       children: [
-        FocusRing(
-          visible: _visibility.visible,
-          borderRadius: BorderRadius.circular(
-            kind == CheckMarkKind.square ? 6 : 10,
+        CssFlexItem(
+          style: const A2uiFlexItemStyle(shrink: 0),
+          child: FocusRing(
+            visible: _visibility.visible,
+            borderRadius: BorderRadius.circular(
+              kind == CheckMarkKind.square ? 6 : 10,
+            ),
+            child: CheckMark(kind: kind, checked: _checked),
           ),
-          child: CheckMark(kind: kind, checked: _checked),
         ),
         if (hasLabel)
-          Flexible(
-            child: Text(
-              label,
-              style: _optionTextStyle(context, theme).copyWith(
-                decoration: widget.lineThrough && _checked
-                    ? TextDecoration.lineThrough
-                    : null,
-              ),
+          Text(
+            label,
+            style: _optionTextStyle(context, theme).copyWith(
+              decoration: widget.lineThrough && _checked
+                  ? TextDecoration.lineThrough
+                  : null,
             ),
           ),
       ],
@@ -323,6 +335,7 @@ class _CheckBoxViewState extends State<_CheckBoxView>
       // `aria-invalid={check.invalid || undefined}` on the `<input>`
       // (inputs.tsx:1228): a failed error check shown.
       validationResult: checkValidation(shown),
+      isRequired: widget.required ? true : null,
       child: FocusableActionDetector(
         focusNode: _focus,
         enabled: !widget.disabled,
@@ -501,7 +514,7 @@ class _RadioGroupViewState extends State<_RadioGroupView>
     _choose(widget.options[next].value);
     // The chosen radio becomes the group's tab stop after the rebuild.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _node(next).requestFocus();
+      if (mounted) focusAndShow(_node(next));
     });
   }
 
@@ -522,7 +535,7 @@ class _RadioGroupViewState extends State<_RadioGroupView>
       _reported = message;
       _touched = true;
     });
-    if (widget.options.isNotEmpty) _node(0).requestFocus();
+    if (widget.options.isNotEmpty) focusAndShow(_node(0));
   }
 
   @override
@@ -598,6 +611,8 @@ class _RadioGroupViewState extends State<_RadioGroupView>
         enabled: !widget.disabled,
         label: item.label,
         hint: description,
+        // Each native radio has `required` (inputs.tsx:1344).
+        isRequired: widget.required ? true : null,
         child: FocusableActionDetector(
           focusNode: _node(index),
           enabled: !widget.disabled,

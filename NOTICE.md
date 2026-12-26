@@ -12,7 +12,7 @@ a2ui_kit ports data and behaviour from CopilotKit
 | `lib/src/theme/tokens.dart`, `playground_tokens.dart` | `packages/shared/src/generative-ui/standard/{tokens,theme}.ts`; the playground's `src/a2ui/catalog/catalog.ts` and `src/app/globals.css` | token values |
 | `lib/src/foundation/text/inline_markdown.dart` | `packages/react-core/src/v2/generative-ui/standard/markdown.tsx` (`renderInlineMarkdown`, `safeHref`) | ported |
 | `lib/src/components/standard/` | `packages/react-core/src/v2/generative-ui/standard/{layout,text,inputs,data,media,markdown,lightbox}.tsx`, `packages/shared/src/generative-ui/standard/{checks,styles}.ts` | styles and rules ported |
-| `lib/src/components/playground/` | the playground's `src/a2ui/catalog/renderers/{layout,content,data,feedback,format}.tsx`, `src/app/globals.css`, `src/styles/motion.css` | styles, rules and timings ported |
+| `lib/src/components/playground/` | the playground's `src/a2ui/catalog/renderers/{layout,content,data,feedback,inputs,format}.tsx`, `use-bound.ts`, `src/components/ui/`, `src/app/globals.css`, `src/styles/motion.css` | styles, rules and timings ported |
 | `lib/src/functions/calc.dart`, `validators.dart`, `formatting.dart` | `packages/core/src/generative-ui/{calc,functions}.ts` (`BASIC_FUNCTIONS`, `dateOf`, `formatDatePattern`, `pluralCategory`, `truthOf`) | ported |
 | `lib/src/functions/open_url.dart`, `lib/src/foundation/page_href_web.dart` | `packages/core/src/generative-ui/functions.ts` (`openUrlSafely`, `parseUrl`, `pageBase`, `openOnPage` and their helpers) | ported |
 | `lib/src/functions/format_string.dart`, `validators.dart` (`validationScope`) | `packages/core/src/generative-ui/resolve.ts` (`walk`, `call`, `formatString`, `matchingBrace`, `ExpressionParser`, `coerce`) | ported |
@@ -30,6 +30,7 @@ a2ui_kit ports data and behaviour from CopilotKit
 | `test/fixtures/copilotkit/` | see `test/fixtures/copilotkit/NOTICE.md` | test data |
 | `example/assets/replays/` | the replays of `test/fixtures/copilotkit/replays/` (see its NOTICE) | copies, for the example app |
 | `lib/src/components/standard/data/table.dart`, `media/svg.dart`, `layout/flow.dart` | `packages/react-core/src/v2/generative-ui/standard/{data,media,layout}.tsx`, `packages/shared/src/generative-ui/standard/{data,media,layout,styles}.ts` | ported |
+| `lib/src/components/standard/data/map.dart`, `lib/src/foundation/map/{cooperative_map,mercator_camera}.dart` | `packages/react-core/src/v2/generative-ui/standard/Map.tsx`, `packages/shared/src/generative-ui/standard/{map,map-helpers}.ts` | ported |
 
 Icons: [Lucide](https://lucide.dev)'s, from lucide-react's own icon nodes (see "Lucide" below). The
 Tailwind CSS palette colours in `lib/src/theme/tone_colors.dart` are Tailwind's (MIT, © Tailwind Labs).
@@ -38,7 +39,7 @@ Tailwind CSS palette colours in `lib/src/theme/tone_colors.dart` are Tailwind's 
 
 `lib/src/foundation/chart/scale.dart` ports d3-array's `ticks` and `tickIncrement` and d3-scale's linear `nice`,
 band and point scales; `curve.dart` ports d3-shape's `curveMonotoneX`; `arc.dart` ports d3-shape's `arc` (pad angle
-and rounded corners). The playground's charts (TanStack Charts) use d3-style scales and arcs; recharts draws its
+and rounded corners), and `tanstack_polar.dart` its `pointRadial`. The playground's charts (TanStack Charts) use d3-style scales and arcs; recharts draws its
 `monotone` curve with d3-shape.
 
 > Copyright 2010-2023 Mike Bostock
@@ -51,6 +52,58 @@ and rounded corners). The playground's charts (TanStack Charts) use d3-style sca
 > INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
 > AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 > PERFORMANCE OF THIS SOFTWARE.
+
+## d3-hierarchy (ISC License)
+
+`lib/src/foundation/chart/treemap_layout.dart` ports d3-hierarchy 3.1.2's `stratify` (paths), `sum`, `sort` and
+squarified `treemap`, which TanStack Charts lays the playground's Treemap out with.
+
+> Copyright 2010-2021 Mike Bostock
+>
+> Permission to use, copy, modify, and/or distribute this software for any purpose
+> with or without fee is hereby granted, provided that the above copyright notice
+> and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+> REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+> FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+> INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+> OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+> TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+> THIS SOFTWARE.
+
+## d3-sankey (BSD 3-Clause License)
+
+`lib/src/foundation/chart/sankey_layout.dart` ports d3-sankey 0.12.3's layout and its `justify` alignment, which
+TanStack Charts lays the playground's SankeyChart out with.
+
+> Copyright 2015, Mike Bostock
+> All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification,
+> are permitted provided that the following conditions are met:
+>
+> * Redistributions of source code must retain the above copyright notice, this
+>   list of conditions and the following disclaimer.
+>
+> * Redistributions in binary form must reproduce the above copyright notice,
+>   this list of conditions and the following disclaimer in the documentation
+>   and/or other materials provided with the distribution.
+>
+> * Neither the name of the author nor the names of contributors may be used to
+>   endorse or promote products derived from this software without specific prior
+>   written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+> ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+> WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+> DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+> ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+> (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+> LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+> ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+> (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+> SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## KaTeX (MIT License)
 
@@ -103,11 +156,13 @@ pie angles, legend and tooltip. CopilotKit's standard Chart draws with recharts 
 ## TanStack Charts (MIT License)
 
 `lib/src/foundation/chart/tanstack_interaction.dart` (focus, keyboard, tooltip order and placement, hit testing),
-`tanstack_scale.dart` (the linear scale and its ticks), `tanstack_stack.dart` (stacks and the pie layout) and
-`tanstack_guides.dart` (axes, grid and margins), with `lib/src/components/playground/charts/cartesian.dart`,
-`pie_sparkline.dart` and `chart_kit.dart` (the marks and the structured tooltip), port @tanstack/charts 1.1.0, which
-the playground's charts draw with. The licence below is the package's own `LICENSE` (1079 bytes, the sha256 its
-published file list gives).
+`tanstack_scale.dart` (the linear scale and its ticks), `tanstack_stack.dart` (stacks and the pie layout),
+`tanstack_polar.dart` (the polar circle, its angles and focus), `tanstack_guides.dart` (axes, grid and margins),
+`treemap_layout.dart` and `sankey_layout.dart` (how the rows reach d3's layouts), with
+`lib/src/components/playground/charts/cartesian.dart`, `pie_sparkline.dart`, `heatmap.dart`, `radar_chart.dart`,
+`candlestick_chart.dart`, `treemap.dart`, `sankey_chart.dart`, `gauge.dart` and `chart_kit.dart` (the marks and the
+tooltip), port @tanstack/charts 1.1.0, which the playground's charts draw with. The licence below is the package's own
+`LICENSE` (1079 bytes, the sha256 its published file list gives).
 
 > MIT License
 >
@@ -160,6 +215,259 @@ whose sha512 the playground's lockfile pins).
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+## MapLibre GL JS (BSD 3-Clause License)
+
+`lib/src/foundation/map/cooperative_map.dart` and `mercator_camera.dart` follow maplibre-gl 5.24.0: the default
+marker's drawing (`src/ui/marker.ts`), a popup's placement (`src/ui/popup.ts`), and the gestures' and camera's numbers
+(`src/ui/handler/`, `src/ui/handler_inertia.ts`, `src/geo/`). The licence below is the package's own `LICENSE.txt`
+(5984 bytes, sha256 `ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2`).
+
+> Copyright (c) 2023, MapLibre contributors
+>
+> All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification,
+> are permitted provided that the following conditions are met:
+>
+>     * Redistributions of source code must retain the above copyright notice,
+>       this list of conditions and the following disclaimer.
+>     * Redistributions in binary form must reproduce the above copyright notice,
+>       this list of conditions and the following disclaimer in the documentation
+>       and/or other materials provided with the distribution.
+>     * Neither the name of MapLibre GL JS nor the names of its contributors
+>       may be used to endorse or promote products derived from this software
+>       without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+> "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+> LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+> A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+> CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+> EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+> PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+> PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+> LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+> NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+> SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+>
+>
+> -------------------------------------------------------------------------------
+>
+> Contains code from mapbox-gl-js v1.13 and earlier
+>
+> Version v1.13 of mapbox-gl-js and earlier are licensed under a BSD-3-Clause license
+>
+> Copyright (c) 2020, Mapbox
+> Redistribution and use in source and binary forms, with or without modification,
+> are permitted provided that the following conditions are met:
+>
+> * Redistributions of source code must retain the above copyright notice,
+>   this list of conditions and the following disclaimer.
+> * Redistributions in binary form must reproduce the above copyright notice,
+>   this list of conditions and the following disclaimer in the documentation
+>   and/or other materials provided with the distribution.
+> * Neither the name of Mapbox GL JS nor the names of its contributors
+>   may be used to endorse or promote products derived from this software
+>   without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+> "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+> LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+> A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+> CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+> EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+> PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+> PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+> LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+> NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+> EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+>
+>
+> -------------------------------------------------------------------------------
+>
+> Contains code from glfx.js
+>
+> Copyright (C) 2011 by Evan Wallace
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+> THE SOFTWARE.
+>
+> --------------------------------------------------------------------------------
+>
+> Contains a portion of d3-color https://github.com/d3/d3-color
+>
+> Copyright 2010-2016 Mike Bostock
+> All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification,
+> are permitted provided that the following conditions are met:
+>
+> * Redistributions of source code must retain the above copyright notice, this
+>   list of conditions and the following disclaimer.
+>
+> * Redistributions in binary form must reproduce the above copyright notice,
+>   this list of conditions and the following disclaimer in the documentation
+>   and/or other materials provided with the distribution.
+>
+> * Neither the name of the author nor the names of contributors may be used to
+>   endorse or promote products derived from this software without specific prior
+>   written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+> ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+> WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+> DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+> ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+> (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+> LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+> ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+> (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+> SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## cmdk (MIT License)
+
+`lib/src/foundation/text/command_score.dart` ports cmdk 1.1.1's `commandScore`, and
+`lib/src/components/playground/inputs/combobox.dart` its keys, highlight and item order: the playground's Combobox
+searches and lists its options with it. The licence below is the package's
+own `LICENSE.md` (1069 bytes, sha256
+`b5acfd21b3b61508365224c40ec1b03ec71091248baaf989d4be916551e7d532`, from the published tarball
+whose sha512 the playground's lockfile pins).
+
+> MIT License
+>
+> Copyright (c) 2022 Paco Coursey
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## react-day-picker (MIT License)
+
+`lib/src/components/playground/inputs/date_picker.dart` ports react-day-picker 10.0.2's keys, focus order and labels for
+one chosen day: the playground's DatePicker shows its calendar with it. The licence below is the package's
+own `LICENSE` (1122 bytes, sha256
+`22cdffdf17a2b6b4d2e1a8c93df0ad35535193b84e6d32ed4945373126f4f3e6`, from the published tarball
+whose sha512 the playground's lockfile pins).
+
+> The MIT License (MIT)
+>
+> Copyright (c) 2014-2026 Giampaolo Bellavite <io@gpbl.dev> and contributors
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## date-fns (MIT License)
+
+`lib/src/foundation/format/parse_iso.dart` ports date-fns 4.4.0's `parseISO`, which the playground's DatePicker reads
+its value with; the calendar's month steps and long dates follow its `addMonths` and `PPPP` format. The licence below is the package's
+own `LICENSE.md` (1117 bytes, sha256
+`8d3951c38967b964b1fe259bfd200c2647cc04c858b55a4414e3122a60f1ef4b`, from the published tarball
+whose sha512 the playground's lockfile pins).
+
+> MIT License
+>
+> Copyright (c) 2021 Sasha Koss and Lesha Koss https://kossnocorp.mit-license.org
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## Radix UI (MIT License)
+
+`lib/src/components/playground/inputs/button_group.dart`, `chip_select.dart` and `playground_controls.dart` port the roles
+and keys of @radix-ui/react-toggle-group 1.2.1 and @radix-ui/react-roving-focus 1.2.1, which the playground's
+ButtonGroup and ChipSelect are built on. The licence below is the package's
+own `LICENSE` (1063 bytes, sha256
+`0e80a2d229d2fd4fc7e8636142ec5d0ff0bc031f14c15b682e2ac01dfd5b5138`, from the published tarball
+whose sha512 the playground's lockfile pins).
+
+> MIT License
+>
+> Copyright (c) 2022 WorkOS
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## sugar-high (MIT License)
+
+`lib/src/foundation/text/sugar_high.dart` ports sugar-high 2.6.0's JavaScript tokenizer
+(`lib/presets/javascript-runtime.js`) and its lines (`lib/shared.js`): the playground's CodeBlock colours its code with
+it. The published tarball, whose sha512 the playground's lockfile pins, holds no licence file and names no copyright
+holder; its `package.json` and README say MIT (the package's repository: https://github.com/huozhi/sugar-high).
 
 ## decimal.js-light (MIT License)
 
@@ -336,8 +644,9 @@ chromium.googlesource.com at that tag. The same tag's rules are followed elsewhe
 (`core/svg/svg_{rect,circle,ellipse,line,poly,polygon,polyline}_element.cc`, `core/css/svg.css`) in
 `lib/src/foundation/icons/lucide.dart` and the Svg component; the keys that scroll and the `:focus-visible` rule
 (`core/input/keyboard_event_manager.cc`, `core/input/scroll_manager.cc`, `core/dom/node.cc`, `core/dom/element.cc`,
-`core/css/selector_checker.cc`), when a touch focuses (`core/input/gesture_manager.cc`, `ui/events/gesture_detection/`)
-and the keyboard-focusable scroller (`core/dom/element.cc`) in `lib/src/foundation/interaction/`, the focusable
+`core/dom/document.cc`, `core/css/selector_checker.cc`), when a touch focuses (`core/input/gesture_manager.cc`, `ui/events/gesture_detection/`)
+and how far a focus scrolls (`core/scroll/scroll_alignment.cc`, `core/scroll/scroll_into_view_util.cc`), and the
+keyboard-focusable scroller (`core/dom/element.cc`) in `lib/src/foundation/interaction/`, the focusable
 scroll box and the chart plot; a grid span's clamp (`core/style/grid_area.h`) in
 `lib/src/foundation/layout/render_css_grid.dart`; the user agent's styles of
 `<strong>`, `<em>`, `<u>`, `<s>` and `<pre>` and its font-size rules (`core/html/resources/html.css`,

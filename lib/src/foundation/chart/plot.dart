@@ -73,17 +73,27 @@ class ChartTooltipRow {
   int get hashCode => Object.hash(label, value, color, active, named);
 }
 
-/// What a chart tooltip shows: an optional title over rows.
+/// What a chart tooltip shows: an optional title over rows, or plain text.
 @immutable
 class ChartTooltipContent {
   /// A tooltip.
-  const ChartTooltipContent({required this.rows, this.title});
+  const ChartTooltipContent({required this.rows, this.title}) : text = null;
+
+  /// A tooltip of one plain [text] and nothing else (TanStack's
+  /// `tooltip.format`).
+  // @tanstack/charts 1.1.0 dist/tooltip.js:500-503 (`paintPlainTooltip`)
+  const ChartTooltipContent.plain(String this.text)
+    : rows = const [],
+      title = null;
 
   /// The title, or null for none.
   final String? title;
 
   /// The rows.
   final List<ChartTooltipRow> rows;
+
+  /// The plain text, or null for a title and rows.
+  final String? text;
 }
 
 /// What a chart draws at one size, and how it answers the pointer.
@@ -626,6 +636,8 @@ class _ChartPlotState extends State<ChartPlot>
   }
 
   void _point(PlotScene scene, Offset position) {
+    // A pointer that went down on the chart outlives it.
+    if (!mounted) return;
     // dist/renderer.js:524: a pinned focus ignores the pointer.
     if (_tanstack && _pinned) return;
     final focus = scene.focusAt(position);
@@ -654,6 +666,7 @@ class _ChartPlotState extends State<ChartPlot>
 
   // dist/renderer.js:569-618 (`handleClick`; the tooltip is sticky).
   void _click(PlotScene scene, Offset position) {
+    if (!mounted) return;
     final focus = scene.focusAt(position);
     setState(() {
       if (_pinned) {

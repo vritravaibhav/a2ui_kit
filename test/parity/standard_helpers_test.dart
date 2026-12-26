@@ -2,7 +2,7 @@
 // packages/shared/src/generative-ui/standard/__tests__/standard-helpers.test.ts
 // (MIT, (c) Atai Barkai). Each test names its upstream file and line.
 //
-// Parity for: Box, Column, Row, Text, (engine)
+// Parity for: Box, Column, Row, Text, Map, (engine)
 //
 // Its Chart helpers (`chartConfig`, `normalizeSeries`, `makeFormatter`,
 // `resolveCssColor`, `withAlpha`, lines 197-340) are ported in
@@ -33,6 +33,15 @@
 //   `window.open`: url_launcher_web opens its new tab with them; no
 //   platform interface carries them. The URL and the `_blank` window are
 //   tested.
+// - standard-helpers.test.ts:343, :362, :371 and :383 (`guardNumericFilter`,
+//   `guardStyleFilters`): they rewrite the filters of a MapLibre style so
+//   that maplibre-gl logs no warning for a feature without the property
+//   ("the guard changes no result", map-helpers.ts).
+//   flutter_map_vector_tiles compares a missing property as unequal,
+//   without a warning, so the kit rewrites no style.
+// - standard-helpers.test.ts:402 "recognizes a module with a Map
+//   constructor" (`isMapLibre`): checks what a JavaScript `import()` of an
+//   optional package gave. The kit's map is always there.
 //
 // Not ours:
 // - standard-helpers.test.ts:192 "does nothing on the server, where there
@@ -59,18 +68,9 @@
 // - radius: layout_test.dart (layout.test.tsx:64's `lg`, :187's Card).
 // `clip` (overflow: hidden) and the corner-object radius of :99 are drawn
 // by no parity test: they stand on these reads alone.
-//
-// Later phase (no Dart yet):
-// - standard-helpers.test.ts:343 "guards numeric property comparisons with
-//   a has check, at any depth", :362 "leaves comparisons that do not compare
-//   a property with a number", :371 "guards the filter of each style layer
-//   and keeps layers without one" and :383 "returns a style without layers
-//   as it is" (`guardNumericFilter`, `guardStyleFilters`: Map).
-// - standard-helpers.test.ts:390 "accepts a marker with finite coordinates
-//   only" and :402 "recognizes a module with a Map constructor"
-//   (`isValidMarker`, `isMapLibre`: Map).
 
 import 'package:a2ui_kit/a2ui_kit.dart';
+import 'package:a2ui_kit/src/components/standard/data/map.dart';
 import 'package:a2ui_kit/src/components/standard/layout/container_css.dart';
 import 'package:a2ui_kit/src/foundation/interaction/links.dart';
 import 'package:flutter/material.dart';
@@ -294,6 +294,15 @@ void main() {
         faviconSrc('a b.com'),
         'https://www.google.com/s2/favicons?domain=a%20b.com&sz=64',
       );
+    });
+  });
+
+  group('isValidMarker', () {
+    // standard-helpers.test.ts:390
+    test('accepts a marker with finite coordinates only', () {
+      expect(isValidMarker(lat: 48.2, lng: 16.37), isTrue);
+      expect(isValidMarker(lat: double.nan, lng: 0), isFalse);
+      expect(isValidMarker(lat: 0, lng: double.infinity), isFalse);
     });
   });
 

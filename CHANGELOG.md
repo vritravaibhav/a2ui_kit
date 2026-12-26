@@ -1,12 +1,60 @@
 ## Unreleased
 
+- All 121 components of the catalog render. The last 40:
+  - Practice: ChoicePicker, Radio, TextArea, Slider, FlashcardFlip,
+    Accordion, Tabs, Tooltip, Popover (with PopoverTrigger and
+    PopoverContent) and Modal.
+  - Inputs: SegmentedControl, DateTimeInput, Pressable, Combobox, Switch,
+    DatePicker, ButtonGroup and ChipSelect.
+  - Charts: Heatmap, RadarChart, CandlestickChart, Treemap, SankeyChart and
+    Gauge.
+  - Media: Map, Favicon, Video, AudioPlayer, HtmlView, ImageGrid,
+    ImageGallery, VideoEmbed and CarouselMediaItem.
+  - Text and states: CodeBlock, Kbd, ShimmerText, Skeleton and EmptyState.
+- Map uses OpenFreeMap's Positron and Dark styles
+  (`A2uiMapTiles.standardStyleUri`, `standardDarkStyleUri`).
+- YouTube, Vimeo and HtmlView show in a frame on the web only. Elsewhere a
+  video's picture opens it in the browser and HtmlView draws a static page.
+  Video and audio files play through `video_player`; on Windows and Linux
+  they are links.
+- Tooltip, Popover, Modal and the pickers draw in the nearest Overlay, above
+  every clip, and stay on screen.
+- A child named inside a list of objects (`Tabs.tabs[].child`,
+  `Accordion.items[].child`) is mounted from a bound list too.
+- Fixed on the web: Enter on a focused Button did nothing (Space worked).
+- Fixed: inside a `scrollable` container, Enter and Space did not press the
+  focused control.
+- Fixed: in a Row, charts, cards and full-width inputs keep the sizes they
+  have in the browser instead of being squeezed or overflowing.
+- Fixed: `width`, `minWidth` and `maxWidth` count on the surface's root and in
+  a List, a Grid and a Flow too, where a component used to fill its place: a
+  Card with `maxWidth: 110` as the root is 440px wide.
+- Fixed: a Text beside a full-width input in a Row no longer breaks inside its
+  word.
+- Fixed: a mouse press on a control after typing in a text field gives that
+  control the focus, so Enter and Space work on it at once.
+- Fixed: vertical EntityCards side by side end at the same height, and a
+  percentage `width` is taken once, not twice, in a Column or a Row.
+- Fixed: a Carousel keeps the slide the user scrolled to when the agent sends
+  another literal `activeIndex`.
+- Fixed: a Form that finds an invalid field, and arrow keys that move the
+  focus, scroll to the control they focus.
+- Links, card links and the arrows of a Carousel and a Table tell a screen
+  reader when they take the keyboard's focus.
+- New dependencies: `video_player` (which a2ui_flutter already brings),
+  `web` and `flutter_widget_from_html_core`.
+- `A2uiChartColors` has a new colour, `treemapLabel` (the names on a
+  Treemap's cells).
+- A playground chart whose `height` is not a finite number (`1e400` in JSON)
+  is drawn 1px tall, as in the browser; it used to break the page's layout.
+- A text field's placeholder is no longer added to its label for screen
+  readers: it names a field without a label, and is its hint otherwise.
 - Citation draws: an inline source marker that opens a 280px source card
   (favicon and source, title, snippet, an "Open source" link) on hover or
   click, kept on screen near its edges.
 - Avatar, AvatarGroup, DataTable and RadialProgress draw. Their colours,
   card surface and radius follow the theme, including a Material colour
-  scheme. 81 of the catalog's 121 components render; the other 40 validate
-  and draw nothing yet.
+  scheme.
 
 ## 0.2.2
 

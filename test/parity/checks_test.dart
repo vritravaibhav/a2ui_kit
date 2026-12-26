@@ -2,8 +2,7 @@
 // packages/react-core/src/v2/generative-ui/standard/__tests__/checks.test.tsx
 // (MIT, (c) Atai Barkai). Each test names its upstream file and line.
 //
-// Parity for: Button, CheckBox, TextField, Column
-// Signals for: Slider
+// Parity for: Button, CheckBox, ChoicePicker, Slider, TextField, Column
 //
 // Upstream's queries map as follows (see also inputs_test.dart):
 // - `getAllByRole("alert" | "status")` and their `textContent`: the labels
@@ -14,22 +13,15 @@
 // - `button.disabled`: the button's semantics are not enabled (and a click
 //   sends nothing); `title`: the message of the Tooltip around it;
 // - `fireEvent.blur(control)`: the focus moves into the control and out;
-// - `reportError`: `ParitySurface.errors`.
+// - `reportError`: `ParitySurface.errors`;
+// - `form.checkValidity()`: whether every field of the Form's controller
+//   has no validation message (test/helpers/input_controls.dart).
 //
 // Not ported (bound to internals):
 // - :157 the `data-a2ui-check-severity` and `data-a2ui-check-code`
 //   attributes of the status. The behaviour, that the status keeps the
 //   failed check's severity and code, is tested on the check that its
 //   CheckMessage shows.
-//
-// Later phase (no Dart yet):
-// - :15 "makes an empty required ChoicePicker fail the Form's validation
-//   until a choice is made" and :44 "does not let a disabled required
-//   ChoicePicker block the Form" (ChoicePicker).
-// - :241, its Slider half: the Slider's "At most 50" alert, after the
-//   CheckBox's (Slider). Upstream's lists are ["Please accept",
-//   "At most 50"], then ["At most 50"]; until the Slider is built it draws
-//   nothing, so this file expects the CheckBox's part of each.
 
 import 'dart:ui' show CheckedState, Tristate;
 
@@ -39,6 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/input_controls.dart';
 import '../helpers/parity.dart';
 
 /// `requiredName` (checks.test.tsx:6).
@@ -149,6 +142,73 @@ Future<void> _blur(WidgetTester tester, FocusNode node) async {
 
 void main() {
   group('standard catalog: checks', () {
+    // checks.test.tsx:15
+    testWidgets(
+      "makes an empty required ChoicePicker fail the Form's validation until "
+      'a choice is made',
+      (tester) async {
+        await renderStandard(
+          tester,
+          [
+            {
+              'id': 'root',
+              'component': 'Form',
+              'label': 'Order',
+              'children': ['pick'],
+              'onSubmit': {
+                'event': {'name': 'order'},
+              },
+            },
+            {
+              'id': 'pick',
+              'component': 'ChoicePicker',
+              'label': 'Size',
+              'required': true,
+              'displayStyle': 'chips',
+              'options': ['S', 'M'],
+              'value': {'@path': '/size'},
+            },
+          ],
+          data: {'size': <Object?>[]},
+        );
+        expect(checkValidity(tester), isFalse);
+        _button('M');
+        await tester.tap(find.text('M'));
+        await tester.pump();
+        expect(checkValidity(tester), isTrue);
+      },
+    );
+
+    // checks.test.tsx:44
+    testWidgets(
+      'does not let a disabled required ChoicePicker block the Form',
+      (tester) async {
+        await renderStandard(
+          tester,
+          [
+            {
+              'id': 'root',
+              'component': 'Form',
+              'label': 'Order',
+              'children': ['pick'],
+            },
+            {
+              'id': 'pick',
+              'component': 'ChoicePicker',
+              'label': 'Size',
+              'required': true,
+              'disabled': true,
+              'options': ['S', 'M'],
+              'value': {'@path': '/size'},
+            },
+          ],
+          data: {'size': <Object?>[]},
+        );
+        expect(find.text('Size'), findsOneWidget);
+        expect(checkValidity(tester), isTrue);
+      },
+    );
+
     // checks.test.tsx:65
     testWidgets(
       'shows the message of a failed check once the field was touched, and '
@@ -422,13 +482,10 @@ void main() {
         _checkBox('Accept the terms');
         final label = tester.element(find.text('Accept the terms'));
         await _blur(tester, Focus.of(label, createDependency: false));
-        // Later phase (Slider): "At most 50" follows; upstream expects
-        // ["Please accept", "At most 50"].
-        expect(_alerts(), ['Please accept']);
+        expect(_alerts(), ['Please accept', 'At most 50']);
         await tester.tap(find.text('Accept the terms'));
         await tester.pump();
-        // Later phase (Slider): upstream expects ["At most 50"].
-        expect(_alerts(), isEmpty);
+        expect(_alerts(), ['At most 50']);
       },
     );
   });

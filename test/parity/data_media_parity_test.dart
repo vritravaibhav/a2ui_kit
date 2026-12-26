@@ -4,13 +4,10 @@
 // a2ui-renderer standard catalog. Each test names its upstream line.
 //
 // ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
-// Parity for: List, ListItem, Image, Icon, Chart, Column, Table, TableRow, TableCell, Svg
-// Signals for: Favicon, Video, AudioPlayer, HtmlView, Map
+// Parity for: List, ListItem, Image, Icon, Chart, Column, Table, TableRow, TableCell, Svg, Favicon, Video, AudioPlayer, HtmlView, Map
 //
-// Upstream renders `standardUI`, as `renderStandard` does. A test that mixes
-// built and later-phase components ports its built part and keeps the
-// later-phase components in its surface, where they draw nothing yet
-// (RULEBOOK section 6, item 2). The DOM queries are read as in
+// Upstream renders `standardUI`, as `renderStandard` does. The DOM queries
+// are read as in
 // data_test.dart: `role=button` with a name is a semantics button with that
 // label, clicked by its text; the Chart's hidden data table is its table
 // node in the semantics tree, whose cells `getAllByText` finds
@@ -72,19 +69,20 @@
 //   on a stroked line in svg_components_test.dart. Its `width`, `height`
 //   and `preserveAspectRatio` are tested as the box and the stretched
 //   circle drawn.
-//
-// Later phase (no Dart yet):
-// - Favicon, Video, AudioPlayer and HtmlView: their part of :173
-//   (:219-:232), :288 (a YouTube Video's poster and player).
-// - Map: the Map part of :329 (:351).
+// - :219-:230 and :299-:302 (in :173 and :288) `querySelectorAll("iframe")`,
+//   `querySelector("video")` and `querySelector("audio")`: the frame's
+//   attributes as the kit writes them (`EmbedFrameSpec.attributes`), as a
+//   page of the web (`debugKitIsWebOverride`), and the URLs a fake
+//   video_player is given. :222 `window.__x`: `sandbox=""` allows no script.
+// - :231 the tag `FIGCAPTION`: the caption's text.
 
 import 'dart:ui' show Tristate;
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:a2ui_kit/src/components/standard/data/chart.dart';
 import 'package:a2ui_kit/src/foundation/chart/plot.dart';
-import 'package:a2ui_kit/src/foundation/layout/render_css_flex.dart'
-    show CssFlexItem;
+import 'package:a2ui_kit/src/foundation/media/embed_frame.dart';
+import 'package:a2ui_kit/src/foundation/platform.dart';
 import 'package:a2ui_kit/src/foundation/svg/svg_drawing.dart';
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
@@ -92,6 +90,7 @@ import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/fake_video_player.dart';
 import '../helpers/paint_calls.dart';
 import '../helpers/parity.dart';
 
@@ -102,6 +101,16 @@ Finder _button(WidgetTester tester, String name) {
   expect(node.flagsCollection.isButton, isTrue, reason: '"$name" is a button');
   expect(node.label, name);
   return find.text(name);
+}
+
+/// The attributes of the one `<iframe>` of the page.
+Map<String, String> _frame(WidgetTester tester) =>
+    tester.widget<EmbedFrame>(find.byType(EmbedFrame)).spec.attributes;
+
+/// The kit runs as it does in a browser for the rest of the test.
+void _onTheWeb() {
+  debugKitIsWebOverride = true;
+  addTearDown(() => debugKitIsWebOverride = null);
 }
 
 /// Every button on screen: upstream's `queryAllByRole("button")`.
@@ -411,7 +420,9 @@ void main() {
 
     // data-media-parity.test.tsx:173
     testWidgets('Image, Icon, Favicon, Svg, Video, AudioPlayer, HtmlView '
-        'render safely: the Image, the Icon and the Svg', (tester) async {
+        'render safely', (tester) async {
+      _onTheWeb();
+      final player = fakeVideoPlayer();
       await _cachePicture(tester, 'https://example.com/a.png');
       await renderStandard(tester, [
         {
@@ -428,8 +439,6 @@ void main() {
           'radius': 'lg',
         },
         {'id': 'c', 'component': 'Icon', 'name': 'arrow-right', 'size': 'md'},
-        // Later phase: Favicon, Video, AudioPlayer and HtmlView draw nothing
-        // yet.
         {
           'id': 'f',
           'component': 'Favicon',
@@ -500,29 +509,25 @@ void main() {
           ),
         ),
       );
-      // Later phase: the Favicon, Video, AudioPlayer and HtmlView draw
-      // nothing yet, so the Icon's glyph is the only one, and neither the
-      // audio's caption nor the favicon's image is there. Each of the four
-      // takes no room: every item of the root Column but the Image's, the
-      // Icon's and the Svg's has no height, which a Video player or an
-      // HtmlView's frame, whatever its look, changes. When one of these
-      // fails, its component is built: port its half (:219-:232).
-      expect(find.byType(LucideGlyph), findsOneWidget);
-      expect(find.text('A clip', findRichText: true), findsNothing);
-      expect(find.bySemanticsLabel('ck'), findsNothing);
-      final items = find.byType(CssFlexItem);
-      for (var i = 0; i < items.evaluate().length; i++) {
-        bool holds(Finder drawn) => find
-            .descendant(of: items.at(i), matching: drawn)
-            .evaluate()
-            .isNotEmpty;
-        if (holds(find.byType(Image)) ||
-            holds(find.byType(LucideGlyph)) ||
-            holds(svg)) {
-          continue;
-        }
-        expect(tester.getSize(items.at(i)).height, 0, reason: 'item $i');
-      }
+      // One <iframe>, which runs nothing.
+      final frame = _frame(tester);
+      expect(frame['sandbox'], '');
+      expect(frame['srcdoc'], '<b>hi</b><script>window.__x=1</script>');
+      // A plain video URL plays in a native element, with no third party;
+      // the audio too.
+      expect(player.urls, [
+        'https://example.com/clip.mp4',
+        'https://example.com/clip.mp3',
+      ]);
+      expect(find.text('A clip'), findsOneWidget);
+      expect(
+        tester.widget<Image>(_pictureWithAlt('ck')).image,
+        isA<NetworkImage>().having(
+          (image) => image.url,
+          'url',
+          'https://www.google.com/s2/favicons?domain=copilotkit.ai&sz=64',
+        ),
+      );
     });
 
     // data-media-parity.test.tsx:242
@@ -606,6 +611,30 @@ void main() {
       );
     });
 
+    // data-media-parity.test.tsx:288
+    testWidgets('Video with a YouTube URL shows a poster first and loads the '
+        'player on click', (tester) async {
+      _onTheWeb();
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Video',
+          'url': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10s',
+          'title': 'Clip',
+        },
+      ]);
+      final play = find.semantics.byPredicate(
+        (node) => node.label == 'Play Clip' && node.flagsCollection.isButton,
+      );
+      expect(play, findsOne);
+      expect(find.byType(EmbedFrame), findsNothing);
+      tester.semantics.tap(play);
+      await tester.pump();
+      final src = _frame(tester)['src'];
+      expect(src, contains('dQw4w9WgXcQ'));
+      expect(src, contains('autoplay=1'));
+    });
+
     // data-media-parity.test.tsx:305
     testWidgets('Svg treats numeric width and height as pixels and takes '
         'stroke props', (tester) async {
@@ -654,7 +683,7 @@ void main() {
     });
 
     // data-media-parity.test.tsx:329 (behaviour)
-    testWidgets('Chart renders its drawing (the Map part is later phase)', (
+    testWidgets('Chart renders its drawing and Map its list of markers', (
       tester,
     ) async {
       await renderStandard(tester, [
@@ -675,7 +704,6 @@ void main() {
           'series': ['cost'],
           'height': 200,
         },
-        // Later phase: the Map draws nothing yet.
         {
           'id': 'm',
           'component': 'Map',
@@ -687,9 +715,7 @@ void main() {
       ]);
       // [data-a2ui-chart]: the Chart's drawing.
       expect(_scenes(tester), isNotEmpty);
-      // Later phase: the Map draws nothing yet. When this fails, it is
-      // built: port its half (`findByText("Vienna")`).
-      expect(find.text('Vienna', findRichText: true), findsNothing);
+      expect(find.text('Vienna'), findsOneWidget);
     });
 
     // data-media-parity.test.tsx:355

@@ -24,8 +24,6 @@
 //   fallback is 1.5em, 600 and 1.3; Markdown keeps its list bullets; the
 //   last Text of a spaceBetween Row is set right; a scrollable container
 //   takes the keyboard focus and shows a 2px focus ring 2px out.
-//
-// Later phase (no Dart yet): none.
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';

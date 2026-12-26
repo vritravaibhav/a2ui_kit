@@ -6,13 +6,11 @@
 // names its upstream line.
 //
 // Parity for: (engine)
-// Signals for: Map
 //
 // standard-ui.test.tsx tests the standard catalog as a whole: its groups
 // and the fixture that uses every standard component once. It ports no
 // component's own tests, so the components the fixture renders are no
-// parity coverage of theirs (RULEBOOK section 6, item 2); the three it
-// keeps as signals are named above.
+// parity coverage of theirs (RULEBOOK section 6, item 2).
 //
 // `standardUI` is a2uiKitStandardCatalog(), and its manifest is the
 // `components` of the catalog document that catalog writes (`toJson`).
@@ -24,15 +22,9 @@
 //
 // Not ported (bound to internals): none.
 //
-// Later phase (no Dart yet):
-// - :72 one of the five texts it finds, and the `vi.mock("maplibre-gl")`
-//   (file top) that makes the Map show its list of places: "Graz" (the
-//   Map's list of places: Map). The title, "Linus" (a template row: Table,
-//   TableSection, TableRow, TableCell), "Walk dog" (List items from a
-//   template: List, ListItem), "Café Central" (EntityCard) and the absence
-//   of a reported error are ported. "Graz" is expected absent while the
-//   Map draws nothing, so the test fails, as a signal to port it, once it
-//   is built.
+// The `vi.mock("maplibre-gl")` at the top of the file (:17) makes
+// upstream's Map show its list of places, where :72 reads "Graz"; the kit's
+// Map keeps the same list under its map.
 
 import 'dart:convert';
 
@@ -198,13 +190,12 @@ void main() {
         find.text('Standard catalog fixture', findRichText: true),
         findsOneWidget,
       );
-      // Template rows, template list items.
+      // Template rows, template list items, a composite, and the Map's list
+      // of places.
       expect(find.text('Linus', findRichText: true), findsOneWidget);
       expect(find.text('Walk dog', findRichText: true), findsOneWidget);
       expect(find.text('Café Central', findRichText: true), findsOneWidget);
-      // Later phase: the Map's list of places draws nothing yet. When this
-      // fails, the Map is built: port upstream's `getByText` for it here.
-      expect(find.text('Graz', findRichText: true), findsNothing);
+      expect(find.text('Graz', findRichText: true), findsOneWidget);
       expect(view.errors, isEmpty);
     });
   });

@@ -142,6 +142,10 @@ class _Item {
   double minMain = 0;
   double maxMain = double.infinity;
   double main = 0;
+
+  /// The width a row lays the item out at: [main], or a squeezed text's
+  /// longest word ([A2uiFlexItemStyle.keepsWords]).
+  double drawn = 0;
   double violation = 0;
   bool frozen = false;
   double? crossSpec;
@@ -578,6 +582,18 @@ class RenderCssFlex extends RenderBox
 
     for (final line in lines) {
       _resolveFlexibleLengths(line, mainSize, mainGap);
+      // A line that squeezes its items leaves no space before or between
+      // them but the gaps.
+      var start = 0.0;
+      for (final item in line) {
+        item.drawn = item.main;
+        final room = mainSize - start;
+        start += item.main + mainGap;
+        if (!horizontal || !item.style.keepsWords) continue;
+        if (item.main >= item.hypothetical) continue;
+        final word = item.child.getMinIntrinsicWidth(double.infinity);
+        if (word > item.main && word <= room) item.drawn = word;
+      }
     }
 
     // ---- Cross sizes ----
@@ -589,8 +605,8 @@ class RenderCssFlex extends RenderBox
       for (final item in line) {
         if (horizontal) {
           final constraints = BoxConstraints(
-            minWidth: item.main,
-            maxWidth: item.main,
+            minWidth: item.drawn,
+            maxWidth: item.drawn,
             minHeight: item.crossSpec ?? item.minCross,
             maxHeight: item.crossSpec ?? item.maxCross,
           );
@@ -657,7 +673,7 @@ class RenderCssFlex extends RenderBox
         if (horizontal) {
           if (item.size.height == target) continue;
           final constraints = BoxConstraints.tightFor(
-            width: item.main,
+            width: item.drawn,
             height: target,
           );
           item

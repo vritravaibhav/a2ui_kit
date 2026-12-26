@@ -268,6 +268,17 @@ void main() {
       );
     });
 
+    test('the table of a checkout on Windows reads alike', () {
+      expect(
+        skipCountIssues(tsv.replaceAll('\n', '\r\n'), {
+          'test/parity/a_test.dart': 2,
+          'test/parity/b_test.dart': 0,
+          'test/parity/c_test.dart': 1,
+        }),
+        isEmpty,
+      );
+    });
+
     test('a stale count, and a file the run lacks, are issues', () {
       const stale =
           'test/parity/a_test.dart: upstream_tests.tsv says Port-queue skips: '

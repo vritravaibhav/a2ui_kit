@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:a2ui_flutter/a2ui_flutter.dart';
-import 'package:a2ui_kit/src/components/item_styles.dart' show hasAspectRatio;
+import 'package:a2ui_kit/src/components/item_styles.dart'
+    show OwnWidth, hasAspectRatio;
 import 'package:a2ui_kit/src/components/node_guard.dart' show isDrawnChild;
 import 'package:a2ui_kit/src/components/standard/layout/container_css.dart';
 import 'package:a2ui_kit/src/components/standard/layout/containers.dart';
@@ -183,7 +184,10 @@ Widget buildGrid(
             key: NodeKey(resolved[i].instanceId),
             child: CssGridItem(
               placement: placements[i],
-              child: buildChild(resolved[i]),
+              child: OwnWidth(
+                node: resolved[i],
+                child: buildChild(resolved[i]),
+              ),
             ),
           ),
       ],

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:a2ui_core/a2ui_core.dart';
 import 'package:a2ui_kit/src/catalog.dart';
+import 'package:a2ui_kit/src/ids/identifier.dart';
 
 /// Rewrites component ids that `a2ui_core` rejects into ones it accepts,
 /// and back.
@@ -74,17 +75,11 @@ class A2uiIdNormalizer {
   /// is.
   final Map<String, Set<String>> _cellIds = {};
 
-  static final RegExp _notContinue = RegExp(
-    r'[^\p{XID_Continue}]',
-    unicode: true,
-  );
-  static final RegExp _start = RegExp(r'^[\p{XID_Start}_]', unicode: true);
-
   /// The id `a2ui_core` sees for the agent's [id].
   String localId(String id) {
     final known = _toLocal[id];
     if (known != null) return known;
-    var local = isValidUax31Identifier(id) ? id : _sanitize(id);
+    var local = isValidUax31Identifier(id) ? id : identifierFor(id);
     final base = local;
     for (var n = 2; _toAgent.containsKey(local) && _toAgent[local] != id; n++) {
       local = '${base}_$n';
@@ -103,12 +98,6 @@ class A2uiIdNormalizer {
     for (final entry in _toLocal.entries)
       if (entry.key != entry.value) entry.key: entry.value,
   };
-
-  static String _sanitize(String id) {
-    var out = id.replaceAll(_notContinue, '_');
-    if (out.isEmpty || !_start.hasMatch(out)) out = '_$out';
-    return out;
-  }
 
   /// [messages] (server-to-client A2UI messages: maps, or JSON text of
   /// them) with their component ids rewritten. The originals are not
@@ -226,7 +215,7 @@ class A2uiIdNormalizer {
   }
 
   /// [extensions] (a component's `metadata.extensions`) with each key that
-  /// is not a UAX #31 identifier rewritten as an id is ([_sanitize], then
+  /// is not a UAX #31 identifier rewritten as an id is ([identifierFor], then
   /// `_2`, `_3`… past a key taken), its value kept. CopilotKit accepts any
   /// key there (validate-operation.ts:373-379) and reads none of it
   /// (`A2UI_COMPONENT_ENVELOPE_KEYS`); `a2ui_core` 0.8.0 rejects the whole
@@ -244,7 +233,7 @@ class A2uiIdNormalizer {
         out[key! as String] = value;
         continue;
       }
-      final base = _sanitize('$key');
+      final base = identifierFor('$key');
       var name = base;
       for (var n = 2; taken.contains(name); n++) {
         name = '${base}_$n';

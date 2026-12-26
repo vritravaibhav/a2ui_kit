@@ -5,8 +5,7 @@
 // line.
 //
 // ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
-// Parity for: Badge, Button, CheckBox, Form, RadioGroup, Select, Text, TextField, Column
-// Signals for: Slider, SegmentedControl, TextArea, DateTimeInput, Pressable
+// Parity for: Badge, Button, CheckBox, DateTimeInput, Form, ListItem, Pressable, PulseIndicator, RadioGroup, SegmentedControl, Select, Slider, Text, TextArea, TextField, Column, Popover, PopoverTrigger, PopoverContent
 //
 // Upstream's queries map as in inputs_test.dart: `getByText(text)` is a
 // text on screen that reads `text` (not what a text field holds),
@@ -16,10 +15,12 @@
 // mutually exclusive group.
 //
 // Not ported (bound to internals):
-// - :64 `container.querySelector("select")` and `("form")`: DOM tags. The
-//   behaviour, that a Select and a Form render, is tested as a node with
-//   the form role and, inside it, the Select's own button node valued by
-//   its chosen option.
+// - :64 `container.querySelector("select")`, `("textarea")`, `("form")` and
+//   `('input[type="date"]')`: DOM tags. The behaviour, that each renders, is
+//   tested as a node with the form role and, inside it, the Select's own
+//   button node valued by its chosen option, a text field, and the button
+//   that shows an empty date (a documented difference).
+// - :35 `input[type="range"]`: a DOM query. Tested as the slider node.
 // - :109 `input[type="radio"][value="enterprise"]`: a DOM query. Tested as
 //   the radio named "enterprise" (a string option's label is its value).
 // - :158 `select.style.width` ("100%") and `select.style.paddingLeft` (not
@@ -33,34 +34,28 @@
 //   literals": inline `color` strings (`var(--a2ui-color-on-accent,
 //   #fff)`), read as a primary Button's and a solid Badge's text drawn in
 //   the theme's on-accent token, in both looks.
-//
-// Later phase (no Dart yet):
-// - :35, its Slider half: a change of the range input to 12 shows "12"
-//   (Slider).
-// - :64, its TextArea (`textarea`), DateTimeInput (`input[type="date"]`)
-//   and SegmentedControl parts.
-// - :109, its SegmentedControl half: "Ent seg" is checked once the Select
-//   changes, and a click on "Team seg" sets the Select to "team".
-// - :177, its Pressable half: "P1" and "P2" (Pressable).
-// - :201 "ListItem action inside a Pressable dispatches only the ListItem
-//   action": the ListItem is built, but the test is about the Pressable
-//   around it (Pressable).
-// - :221 "Pressable tooltip, ariaPressed and insetBorder apply"
-//   (Pressable).
+// - :221 "Pressable tooltip, ariaPressed and insetBorder apply": the
+//   `title` attribute is a Tooltip's message, `aria-pressed` the toggled
+//   state of the button's node, and the inline `inset 0 0 0 1px` shadow the
+//   hairline painted inside the box.
+// - :304 "PulseIndicator takes endScale and startOpacity": the ring's custom
+//   properties `--a2ui-pulse-scale` and `--a2ui-pulse-opacity`, read as the
+//   scale and the opacity its animation draws with.
 // - :259 "Popover sideOffset moves the content and a block trigger fills
-//   the width" and :276 "Popover with showOnHover and hoverOpenDelay opens
-//   after the delay" (Popover, PopoverTrigger, PopoverContent).
-// - :304 "PulseIndicator takes endScale and startOpacity"
-//   (PulseIndicator).
+//   the width": the trigger's inline `width: 100%` and the dialog's
+//   `margin-top: 12px`, read as the width of the trigger's node in a Column
+//   and the gap between it and the dialog's.
 
-import 'dart:ui' show CheckedState;
+import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/input_controls.dart';
 import '../helpers/parity.dart';
 
 /// The field that [label] heads: CopilotKit's `Field`.
@@ -113,9 +108,8 @@ CheckedState _checkedState(SemanticsFinder finder) {
 
 /// The text field whose placeholder is [placeholder]: upstream's
 /// `findByPlaceholderText(placeholder)`.
-Finder _withPlaceholder(String placeholder) => find.byWidgetPredicate(
-  (widget) => widget is TextField && widget.decoration?.hintText == placeholder,
-);
+Finder _withPlaceholder(String placeholder) =>
+    find.ancestor(of: find.text(placeholder), matching: find.byType(TextField));
 
 /// The texts on screen that read [text], without what a text field holds:
 /// upstream's `findByText(text)`, which skips an input's value.
@@ -124,8 +118,7 @@ Finder _shownText(String text) => find.byWidgetPredicate(
 );
 
 /// inputs-parity.test.tsx:64's surface: a Form holding a Select, a
-/// RadioGroup, a SegmentedControl, a TextArea and a DateTimeInput, the last
-/// three later-phase.
+/// RadioGroup, a SegmentedControl, a TextArea and a DateTimeInput.
 const List<Map<String, Object?>> _formOfInputs = [
   {
     'id': 'root',
@@ -238,14 +231,11 @@ void main() {
         data: {'seats': 8, 'annual': false},
       );
       expect(find.text('Annual'), findsOneWidget);
-      // Later phase (Slider): a change of the range input to 12 shows "12".
-      // The Slider draws nothing yet; when this fails, it is built: port
-      // that half.
-      expect(find.byType(Slider), findsNothing);
-      expect(
-        _nodes('sliders', (node) => node.flagsCollection.isSlider),
-        findsNothing,
-      );
+      expect(find.text('8'), findsOneWidget);
+      final range = singleNode(rangeInput());
+      await tester.tapAt(thumbCentre(tester, range, 12, min: 1, max: 50));
+      await tester.pump();
+      expect(find.text('12'), findsOneWidget);
     });
 
     // inputs-parity.test.tsx:64
@@ -264,36 +254,32 @@ void main() {
         expect(form, findsOne);
         // `querySelector("select")`, a node of its own inside the form: the
         // test below.
-        // Later phase: the `textarea` (TextArea), the `input[type="date"]`
-        // (DateTimeInput) and the SegmentedControl's radios draw nothing
-        // yet. Counted by the kinds of control they would add: no text
-        // field, no slider, and only the RadioGroup's two radios, under its
-        // radio-group node. When one of these fails, a later-phase control
-        // was built: port its part.
-        expect(find.byType(EditableText), findsNothing);
+        FinderBase<SemanticsNode> inForm(SemanticsFinder matching) =>
+            find.semantics.descendant(of: form, matching: matching);
+        // `querySelector("textarea")`: a text field of several lines.
         expect(
-          _nodes('text fields', (node) => node.flagsCollection.isTextField),
-          findsNothing,
-        );
-        expect(
-          _nodes('sliders', (node) => node.flagsCollection.isSlider),
-          findsNothing,
-        );
-        final radios = _nodes(
-          'radios',
-          (node) => node.flagsCollection.isInMutuallyExclusiveGroup,
-        );
-        expect(radios, findsNWidgets(2));
-        expect(
-          find.semantics.descendant(
-            of: _nodes(
-              'radio groups',
-              (node) => node.role == SemanticsRole.radioGroup,
+          inForm(
+            _nodes(
+              'text areas',
+              (node) =>
+                  node.flagsCollection.isTextField &&
+                  node.flagsCollection.isMultiline,
             ),
-            matching: radios,
           ),
-          findsNWidgets(2),
+          findsOne,
         );
+        // `querySelector('input[type="date"]')`: the empty date's text, in
+        // a button.
+        expect(find.text('mm/dd/yyyy'), findsOneWidget);
+        // The SegmentedControl: a second radio group.
+        final groups = _nodes(
+          'radio groups',
+          (node) => node.role == SemanticsRole.radioGroup,
+        );
+        expect(inForm(groups), findsNWidgets(2));
+        for (final name in ['team', 'enterprise']) {
+          expect(inForm(_radios(name)), findsNWidgets(2));
+        }
       },
     );
 
@@ -360,16 +346,22 @@ void main() {
         ],
         data: {'plan': 'team'},
       );
-      // Later phase (SegmentedControl): `findByText("Ent seg")`.
+      expect(find.text('Ent seg'), findsOneWidget);
       await tester.tap(find.byType(MenuAnchor));
       await tester.pumpAndSettle();
       await _pick(tester, 'enterprise');
       expect(_checkedState(_radios('enterprise')), CheckedState.isTrue);
-      // Later phase (SegmentedControl): "Ent seg" is checked, and a click on
-      // "Team seg" sets the Select to "team". The SegmentedControl draws
-      // nothing yet; when this fails, it is built: port that half.
-      expect(find.text('Ent seg', findRichText: true), findsNothing);
-      expect(find.text('Team seg', findRichText: true), findsNothing);
+      expect(_checkedState(_radios('Ent seg')), CheckedState.isTrue);
+      await tester.tap(find.text('Team seg'));
+      await tester.pump();
+      // The Select's own value: what its button reads.
+      expect(
+        _nodes(
+          'the select',
+          (node) => node.flagsCollection.isButton && node.value == 'team',
+        ),
+        findsOne,
+      );
     });
 
     // inputs-parity.test.tsx:158
@@ -453,11 +445,79 @@ void main() {
           ],
         },
       );
+      expect(find.text('P1'), findsOneWidget);
+      expect(find.text('P2'), findsOneWidget);
       expect(find.text('F1'), findsOneWidget);
-      // Later phase (Pressable): "P1" and "P2". The Pressable draws nothing
-      // yet; when this fails, it is built: port that half.
-      expect(find.text('P1', findRichText: true), findsNothing);
-      expect(find.text('P2', findRichText: true), findsNothing);
+    });
+
+    // inputs-parity.test.tsx:201
+    testWidgets('ListItem action inside a Pressable dispatches only the '
+        'ListItem action', (tester) async {
+      final view = await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Pressable',
+          'children': ['li'],
+          'onClick': {
+            'event': {'name': 'outer-a'},
+          },
+        },
+        {
+          'id': 'li',
+          'component': 'ListItem',
+          'label': 'Row',
+          'action': {
+            'event': {'name': 'item-a'},
+          },
+        },
+      ]);
+      await tester.tap(find.text('Row'));
+      await tester.pump();
+      expect(view.actionNames, ['item-a']);
+    });
+
+    // inputs-parity.test.tsx:221 (translated: what is painted and read)
+    testWidgets('Pressable tooltip, ariaPressed and insetBorder apply', (
+      tester,
+    ) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Pressable',
+          'tooltip': 'More',
+          'ariaPressed': true,
+          'insetBorder': true,
+          'children': ['t'],
+        },
+        {'id': 't', 'component': 'Text', 'text': 'Toggle'},
+      ]);
+      final pressable = singleNode(
+        _nodes('the pressable', (node) => node.flagsCollection.isButton),
+      );
+      // `title`: the tooltip around the text, and a hover shows it.
+      expect(
+        tester
+            .widget<Tooltip>(
+              find.ancestor(
+                of: find.text('Toggle'),
+                matching: find.byType(Tooltip),
+              ),
+            )
+            .message,
+        'More',
+      );
+      expect(pressable.flagsCollection.isToggled, Tristate.isTrue);
+      // `inset 0 0 0 1px`: a ring 1px wide inside the box's edge.
+      final box = rectOfNode(tester, pressable);
+      final outer = RRect.fromRectAndRadius(box, Radius.zero);
+      expect(
+        paintedPage(tester),
+        paints..drrect(
+          outer: outer,
+          inner: outer.deflate(1),
+          color: standardLight.color(A2uiColorToken.borderDefault),
+        ),
+      );
     });
 
     // `var(--a2ui-color-on-accent, #fff)`: the theme's on-accent token. The
@@ -511,5 +571,130 @@ void main() {
         },
       );
     }
+
+    // inputs-parity.test.tsx:259 (translated: what is drawn)
+    testWidgets('Popover sideOffset moves the content and a block trigger '
+        'fills the width', (tester) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': ['p'],
+        },
+        {
+          'id': 'p',
+          'component': 'Popover',
+          'children': ['t', 'c'],
+        },
+        {
+          'id': 't',
+          'component': 'PopoverTrigger',
+          'block': true,
+          'children': ['b'],
+        },
+        {'id': 'b', 'component': 'Text', 'text': 'Toggle'},
+        {
+          'id': 'c',
+          'component': 'PopoverContent',
+          'sideOffset': 12,
+          'children': ['x'],
+        },
+        {'id': 'x', 'component': 'Text', 'text': 'Body'},
+      ]);
+      final trigger = rectOfNode(
+        tester,
+        find.semantics
+            .byPredicate((node) => node.flagsCollection.isButton)
+            .evaluate()
+            .single,
+      );
+      await tester.tap(find.text('Toggle'));
+      await tester.pumpAndSettle();
+      final dialog = rectOfNode(
+        tester,
+        find.semantics
+            .byPredicate((node) => node.role == SemanticsRole.dialog)
+            .evaluate()
+            .single,
+      );
+      expect(dialog.top - trigger.bottom, closeTo(12, .01));
+      expect(trigger.width, 360);
+    });
+
+    // inputs-parity.test.tsx:276
+    testWidgets('Popover with showOnHover and hoverOpenDelay opens after the '
+        'delay', (tester) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Popover',
+          'showOnHover': true,
+          'hoverOpenDelay': 300,
+          'children': ['t', 'c'],
+        },
+        {
+          'id': 't',
+          'component': 'PopoverTrigger',
+          'children': ['b'],
+        },
+        {'id': 'b', 'component': 'Text', 'text': 'Hover'},
+        {
+          'id': 'c',
+          'component': 'PopoverContent',
+          'children': ['x'],
+        },
+        {'id': 'x', 'component': 'Text', 'text': 'Delayed body'},
+      ]);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(790, 590));
+      await mouse.moveTo(tester.getCenter(find.text('Hover')));
+      await tester.pump();
+      expect(find.text('Delayed body'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 299));
+      expect(find.text('Delayed body'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump();
+      expect(find.text('Delayed body'), findsOneWidget);
+    });
+
+    // inputs-parity.test.tsx:304 (translated: what the animation draws)
+    testWidgets('PulseIndicator takes endScale and startOpacity', (
+      tester,
+    ) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Column',
+          'children': ['p'],
+        },
+        {
+          'id': 'p',
+          'component': 'PulseIndicator',
+          'label': 'Live',
+          'endScale': 3,
+          'startOpacity': 0.4,
+        },
+      ]);
+      expect(find.semantics.byLabel('Live'), findsOne);
+      (double, double) ring() {
+        final fade = find.byType(Opacity);
+        final grow = find
+            .ancestor(of: fade, matching: find.byType(Transform))
+            .first;
+        return (
+          tester.widget<Transform>(grow).transform.storage[0],
+          tester.widget<Opacity>(fade).opacity,
+        );
+      }
+
+      // `0% { scale(1); opacity: var(--a2ui-pulse-opacity) }`.
+      expect(ring(), (1, 0.4));
+      // Halfway through its 1500ms, on `ease-out` to
+      // `100% { scale(var(--a2ui-pulse-scale)); opacity: 0 }`.
+      await tester.pump(const Duration(milliseconds: 750));
+      final eased = Curves.easeOut.transform(.5);
+      expect(ring(), (1 + (3 - 1) * eased, 0.4 * (1 - eased)));
+    });
   });
 }

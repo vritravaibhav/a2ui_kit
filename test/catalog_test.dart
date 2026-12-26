@@ -63,32 +63,9 @@ void main() {
       }
     });
 
-    test('renders the 32 phase 1 components, the 7 phase 2a charts and '
-        "tier 1's components", () {
-      expect(a2uiKitPortedComponents, {
-        // Phase 1a.
-        'Box', 'Column', 'Row', 'Grid', 'GridItem', 'Card', 'Spacer', //
-        'Divider', 'Title', 'Text', 'Caption', 'Label', 'Badge',
-        // Phase 1b.
-        'Markdown', 'Link', 'Button', 'Form', 'TextField', 'Select',
-        'CheckBox', 'RadioGroup', 'List', 'ListItem', 'Image', 'Icon',
-        'Section', 'Heading', 'Stat', 'StatGroup', 'KeyValueList', 'Alert',
-        'Callout', 'Agenda', 'Timeline', 'ComparisonTable', 'Progress',
-        'Avatar', 'AvatarGroup', 'DataTable', 'RadialProgress', 'Rating',
-        'FollowUp', 'EntityCard', 'LinkCard', 'Citation', 'TagList', 'Quote',
-        'PulseIndicator', 'Carousel', 'CarouselItem', 'MapView', 'RouteMap',
-        'LocationCard', 'PlaceList', 'WeatherCard', 'ProfileCard',
-        'ReceiptCard', 'EventCard', 'StockTicker', 'RecipeCard',
-        // Phase 2a.
-        'Chart', 'LineChart', 'AreaChart', 'BarChart', 'PieChart', //
-        'ScatterChart', 'Sparkline',
-        // Tier 1: text.
-        'Math', 'Bold', 'Italic', 'Underline', 'Strikethrough', 'Code', //
-        'Blockquote',
-        // Tier 1: tables, drawings and flows.
-        'Table', 'TableSection', 'TableRow', 'TableCell', 'Svg', 'Flow', //
-        'FlowItem',
-      });
+    test('renders every component of the catalog', () {
+      expect(a2uiKitPortedComponents, catalog.components.keys.toSet());
+      expect(a2uiKitPortedComponents, hasLength(121));
     });
 
     test('finds every child reference the schemas declare', () {

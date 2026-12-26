@@ -3,7 +3,7 @@
 // (MIT, (c) Atai Barkai). Each test names its upstream file and line.
 //
 // ignore: lines_longer_than_80_chars (port_status.dart reads this line whole)
-// Parity for: Box, Column, Row, Grid, GridItem, Card, Spacer, Divider, Label, Flow, FlowItem
+// Parity for: Box, Column, Row, Grid, GridItem, Card, Spacer, Divider, Label, Carousel, CarouselItem, Flow, FlowItem
 //
 // Upstream renders its containers around a test-only `Label` leaf (a plain
 // span); here that leaf is the standard `Label` component. Upstream's
@@ -35,12 +35,9 @@
 // - layout.test.tsx:389 `Object.values(style)` holding no `undefined`: a
 //   JavaScript style object's keys; a Dart prop left unset is null. The gap
 //   it guards is tested.
-//
-// Later phase (no Dart yet):
-// - layout.test.tsx:302 "makes a Carousel a focusable scroll region, named
-//   by its label" (Carousel, CarouselItem).
-// - layout.test.tsx:337 `it.each` case "Carousel" of "%s repeats a template
-//   child for each data item".
+// - layout.test.tsx:302 `role="region"` and `aria-roledescription`:
+//   Flutter's semantics has neither a region nor a role description. The
+//   labelled node, the tab stop and the sideways scroller are tested.
 
 import 'package:a2ui_kit/a2ui_kit.dart';
 import 'package:a2ui_kit/src/components/standard/layout/container_css.dart';
@@ -859,7 +856,58 @@ void main() {
       },
     );
 
-    for (final component in ['Column', 'Grid', 'Card', 'Row', 'Box', 'Flow']) {
+    // layout.test.tsx:302
+    testWidgets('makes a Carousel a focusable scroll region, named by its '
+        'label', (tester) async {
+      await renderStandard(tester, [
+        {
+          'id': 'root',
+          'component': 'Carousel',
+          'label': 'Plans',
+          'children': ['i'],
+        },
+        {
+          'id': 'i',
+          'component': 'CarouselItem',
+          'children': ['t'],
+        },
+        _label('t', 'slide'),
+      ]);
+      // getByRole("region", {name: "Plans"}).
+      expect(find.semantics.byLabel('Plans'), findsOne);
+      // overflowX: "auto".
+      final track = find
+          .ancestor(
+            of: find.text('slide', findRichText: true),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      expect(
+        tester.widget<Scrollable>(track).axisDirection,
+        AxisDirection.right,
+      );
+      // tabIndex: 0, on the scroller.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focused = FocusManager.instance.primaryFocus!.context;
+      expect(
+        find.ancestor(
+          of: track,
+          matching: find.byElementPredicate((e) => identical(e, focused)),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    for (final component in [
+      'Column',
+      'Grid',
+      'Card',
+      'Row',
+      'Box',
+      'Carousel',
+      'Flow',
+    ]) {
       // layout.test.tsx:337
       testWidgets('$component repeats a template child for each data item', (
         tester,

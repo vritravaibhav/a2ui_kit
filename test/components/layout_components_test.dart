@@ -3,6 +3,7 @@
 
 import 'package:a2ui_flutter/a2ui_flutter.dart' show A2uiSurface;
 import 'package:a2ui_kit/a2ui_kit.dart';
+import 'package:a2ui_kit/src/components/registry.dart';
 import 'package:a2ui_kit/src/components/standard/inputs/controls.dart';
 import 'package:a2ui_kit/src/foundation/layout/box_style.dart';
 import 'package:a2ui_kit/src/foundation/layout/render_css_flex.dart';
@@ -1268,22 +1269,27 @@ void main() {
   });
 
   group('robustness', () {
-    testWidgets('a component this version does not render draws nothing', (
-      tester,
-    ) async {
-      await pumpComponents(tester, [
-        {
-          'id': 'root',
-          'component': 'Column',
-          'children': ['a', 'k'],
-        },
-        _label('a', 'shown'),
-        {
-          'id': 'k',
-          'component': 'Kbd',
-          'keys': ['Ctrl', 'K'],
-        },
-      ]);
+    testWidgets('a component without a builder draws nothing', (tester) async {
+      await pumpComponents(
+        tester,
+        // Every component has one now: a newer catalog's may not.
+        catalog: a2uiKitCatalog(
+          options: const A2uiKitOptions(overrides: {'Kbd': buildNotYetPorted}),
+        ),
+        [
+          {
+            'id': 'root',
+            'component': 'Column',
+            'children': ['a', 'k'],
+          },
+          _label('a', 'shown'),
+          {
+            'id': 'k',
+            'component': 'Kbd',
+            'keys': ['Ctrl', 'K'],
+          },
+        ],
+      );
       expect(find.text('shown'), findsOneWidget);
       expect(find.text('Ctrl'), findsNothing);
       expect(tester.takeException(), isNull);
